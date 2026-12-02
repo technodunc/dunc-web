@@ -1,0 +1,669 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-cream: #f5efe6;
+  --color-paper: #faf7f0;
+  --color-ink: #14110e;
+  --color-gold: #d9a441;
+  --color-stone: #8c8177;
+  --font-display: var(--font-display-face), Impact, sans-serif;
+  --font-sans: var(--font-body-face), system-ui, sans-serif;
+  --font-serif: var(--font-fraunces), Georgia, serif;
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+::selection {
+  background: var(--color-gold);
+  color: var(--color-ink);
+}
+
+.display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  line-height: 0.88;
+  letter-spacing: -0.01em;
+}
+
+/* Masked line reveal: wrap each line in .line > span */
+.line {
+  display: block;
+  overflow: hidden;
+  padding-top: 0.06em;
+}
+.line > span {
+  display: block;
+}
+
+/* Hero intro waits for the loader to finish (html[data-ready]) */
+.intro .line > span {
+  transform: translateY(110%);
+  transition: transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 90ms);
+}
+.intro .fade {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.9s ease,
+    transform 1.1s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 90ms + 200ms);
+}
+.intro .rise {
+  opacity: 0;
+  transform: translateY(40%) rotate(var(--r, 0deg)) scale(0.9);
+  transition:
+    opacity 0.6s ease,
+    transform 1.3s cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: calc(var(--i, 0) * 110ms + 250ms);
+}
+html[data-ready] .intro .line > span {
+  transform: none;
+}
+html[data-ready] .intro .fade {
+  opacity: 1;
+  transform: none;
+}
+html[data-ready] .intro .rise {
+  opacity: 1;
+  transform: rotate(var(--r, 0deg));
+}
+
+/* Scroll reveals are driven by GSAP (ScrollFX). Hidden until then. */
+html.js [data-reveal] {
+  opacity: 0;
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.marquee {
+  animation: marquee 28s linear infinite;
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-14px);
+  }
+}
+.bob {
+  animation: bob 6s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * -1.7s);
+}
+
+details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open] .plus {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee,
+  .bob {
+    animation: none;
+  }
+  .intro .line > span,
+  .intro .fade,
+  .intro .rise {
+    transition: none;
+  }
+  html.js [data-reveal] {
+    opacity: 1;
+  }
+}
+
+/* Home hero: DUNC overrides for the Annnimate Curtain Slider */
+.dunc-hero {
+  --hero-title: clamp(64px, 11vw, 190px);
+}
+.dunc-hero .cs_wrap {
+  --cs-bg: var(--color-ink);
+  --cs-fg: var(--color-cream);
+  --cs-sans: var(--font-body-face), system-ui, sans-serif;
+  --cs-serif: var(--font-display-face), Impact, sans-serif;
+  --cs-display: var(--hero-title);
+  height: 100svh;
+  min-height: 600px;
+}
+.dunc-hero .cs_title {
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+/* Clear the floating navbar */
+.dunc-hero .cs_progress {
+  top: 92px;
+}
+.dunc-hero .cs_label {
+  top: 108px;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dunc-hero-cta {
+  position: absolute;
+  z-index: 6;
+  left: clamp(20px, 2.8vw, 48px);
+  bottom: calc(clamp(20px, 2.8vw, 48px) + var(--hero-title) + 14px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 767px) {
+  .dunc-hero {
+    --hero-title: clamp(52px, 18vw, 92px);
+  }
+  .dunc-hero .cs_title {
+    font-size: var(--hero-title);
+    bottom: 84px;
+    max-width: calc(100% - var(--cs-margin) * 2);
+  }
+  .dunc-hero-cta {
+    bottom: calc(84px + var(--hero-title) + 24px);
+  }
+}
+
+/* Navbar: DUNC overrides for the Annnimate Floating Navbar */
+.fnb_wrap.dunc-nav {
+  --fnb-sans: var(--font-body-face), system-ui, sans-serif;
+  --fnb-ink: var(--color-ink);
+  --fnb-fg: var(--color-cream);
+}
+.dunc-nav .fnb_nav {
+  transition: color 0.3s ease;
+}
+.dunc-nav .fnb_logo {
+  font-size: 26px;
+  font-weight: 800;
+}
+.dunc-nav .fnb_link,
+.dunc-nav .fnb_cta {
+  font-weight: 700;
+}
+/* Navbar colours. At the top of a page there is nothing behind the text,
+   so it takes its tone from the section under it (Nav.tsx sets
+   data-nav-light on the wrapper over dark sections). Once you scroll, the bar folds onto
+   a frosted-glass strip and the text is always dark. */
+.fnb_wrap.dunc-nav .fnb_bg {
+  background-color: rgba(250, 247, 240, 0.58);
+  -webkit-backdrop-filter: blur(var(--fnb-blur)) saturate(var(--fnb-sat));
+  backdrop-filter: blur(var(--fnb-blur)) saturate(var(--fnb-sat));
+}
+.fnb_wrap.dunc-nav .fnb_nav {
+  color: var(--color-ink);
+}
+[data-nav-light] > .fnb_wrap.dunc-nav:not(.is-docked) .fnb_nav {
+  color: var(--color-cream);
+}
+.fnb_wrap.dunc-nav .fnb_link {
+  opacity: 1;
+}
+
+
+
+
+/* How it's made: DUNC overrides for the Annnimate Process Rail */
+.dunc-rail .prl_wrap {
+  --prl-bg: var(--color-ink);
+  --prl-fg: var(--color-cream);
+  --prl-grey: rgba(245, 239, 230, 0.6);
+  --prl-line: rgba(245, 239, 230, 0.18);
+  --prl-sans: var(--font-body-face), system-ui, sans-serif;
+  --prl-label: clamp(26px, 2.4vw, 44px);
+}
+.dunc-rail .prl_step_title {
+  font-family: var(--font-display-face), Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  line-height: 1;
+}
+.dunc-rail .prl_step_num {
+  color: var(--color-gold);
+  font-weight: 700;
+}
+.dunc-rail .prl_bead {
+  background: var(--color-gold);
+}
+
+
+/* Hero: the live 3D can, centred over the slider's backdrop */
+.dunc-hero-can {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 13%;
+  height: 76%;
+  aspect-ratio: 3 / 5;
+  max-width: 92vw;
+  transform: translateX(-50%);
+}
+@media (max-width: 767px) {
+  .dunc-hero-can {
+    top: 17%;
+    height: 52%;
+  }
+}
+
+
+
+/* Phones: the navbar component hides its links below 768px. Keep "Shop"
+   reachable there; the second link stays hidden to save room. */
+@media (max-width: 767px) {
+  .fnb_wrap.dunc-nav .fnb_links {
+    display: flex;
+    gap: 16px;
+  }
+  .fnb_wrap.dunc-nav .fnb_links_item:nth-child(n + 2) {
+    display: none;
+  }
+  .fnb_wrap.dunc-nav .fnb_link {
+    padding: 12px 4px;
+  }
+}
+
+
+
+
+
+
+/* Hero garnishes: fruit, leaves and ice floating around the can.
+   Positions come from --dx (vw from centre), --y (% of height), --w (vw). */
+.dunc-garnish {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+.dunc-garnish-item {
+  position: absolute;
+  left: calc(50% + var(--dx) * 1vw);
+  top: calc(var(--y) * 1%);
+  width: calc(var(--w) * 1vw);
+  margin-left: calc(var(--w) * -0.5vw);
+  margin-top: calc(var(--w) * -0.4vw);
+  will-change: transform, opacity;
+}
+.dunc-garnish-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.28));
+}
+.dunc-garnish-back .dunc-garnish-item img {
+  filter: blur(1.5px) drop-shadow(0 12px 16px rgba(0, 0, 0, 0.22));
+  opacity: 0.92;
+}
+@media (max-width: 767px) {
+  /* Phones: bigger pieces, spread wider, gathered around the smaller can. */
+  .dunc-garnish-item {
+    left: calc(50% + var(--dx) * 2.05vw);
+    top: calc(43% + (var(--y) - 45) * 0.72%);
+    width: calc(var(--w) * 2vw);
+    margin-left: calc(var(--w) * -1vw);
+    margin-top: calc(var(--w) * -0.8vw);
+  }
+}
+
+
+/* Flavour pages: the garnishes sit in a half-width column, so pull them in a
+   little on desktop and centre them on the can on phones. */
+@media (min-width: 768px) {
+  .dunc-garnish-scope .dunc-garnish-item {
+    left: calc(50% + var(--dx) * 0.86vw);
+    width: calc(var(--w) * 0.9vw);
+    margin-left: calc(var(--w) * -0.45vw);
+  }
+}
+@media (max-width: 767px) {
+  .dunc-garnish-scope .dunc-garnish-item {
+    top: calc(50% + (var(--y) - 45) * 1.05%);
+  }
+}
+
+
+/* Everything clickable shows the hand cursor (Tailwind resets buttons to the arrow). */
+button:not(:disabled),
+[role="button"],
+summary,
+a[href] {
+  cursor: pointer;
+}
+
+/* Who it's for: DUNC overrides for the Annnimate Rotating Words.
+   The wheel is about eight lines tall, so the type is sized from the
+   viewport height to keep the whole drum on screen. A photo for the centre
+   phrase fills the stage behind it. */
+.dunc-words.rw_page {
+  --rw-bg: var(--color-ink);
+  --rw-fg: var(--color-cream);
+  --rw-sans: var(--font-body-face), system-ui, sans-serif;
+  --rw-serif: var(--font-display-face), Impact, sans-serif;
+  --rw-display: min(11svh, 6.2vw);
+}
+.dunc-words .rw_track {
+  height: 320vh;
+}
+.dunc-words .rw_stage {
+  gap: 3vw;
+  overflow: hidden;
+  isolation: isolate;
+}
+.dunc-words-photos {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-ink);
+}
+.dunc-words-photos picture {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.07);
+  transition:
+    opacity 0.9s ease,
+    transform 6s ease-out;
+}
+.dunc-words-photos picture[data-on="true"] {
+  opacity: 1;
+  transform: scale(1);
+}
+.dunc-words-photos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Scrim: darker on the left where the label sits, lighter over the photo */
+.dunc-words-photos::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(20, 17, 14, 0.78), rgba(20, 17, 14, 0.5) 45%, rgba(20, 17, 14, 0.62)),
+    rgba(20, 17, 14, 0.12);
+}
+.dunc-words-label {
+  flex: 0 0 36%;
+  text-align: right;
+  color: var(--color-cream);
+}
+.dunc-words .rw_wheel {
+  flex: 1;
+  width: auto;
+  line-height: 0.95;
+}
+.dunc-words .rw_item {
+  text-transform: uppercase;
+  letter-spacing: 0;
+  color: var(--color-gold);
+  text-shadow: 0 2px 30px rgba(20, 17, 14, 0.55);
+}
+/* The dots stay in the page (they tell us the centre phrase) but out of sight. */
+.dunc-words .rw_nav {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (max-width: 767px) {
+  .dunc-words.rw_page {
+    --rw-display: min(9svh, 10.5vw);
+  }
+  .dunc-words .rw_stage {
+    flex-direction: column;
+    justify-content: center;
+  }
+  .dunc-words-photos::after {
+    background: linear-gradient(180deg, rgba(20, 17, 14, 0.72), rgba(20, 17, 14, 0.5) 40%, rgba(20, 17, 14, 0.7));
+  }
+  .dunc-words-label {
+    position: absolute;
+    top: 13svh;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    flex: none;
+    text-align: center;
+  }
+  .dunc-words .rw_wheel {
+    width: 100%;
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dunc-words-photos picture {
+    transition: opacity 0.3s ease;
+    transform: none;
+  }
+}
+
+
+/* Navbar items: an icon at rest, its label on hover or keyboard focus.
+   The label keeps its space at all times, so nothing in the bar shifts. */
+.dunc-swap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.dunc-swap-text,
+.dunc-swap-icon {
+  transition:
+    opacity 0.28s ease,
+    transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dunc-swap-text {
+  opacity: 0;
+  transform: translateY(9px);
+}
+.dunc-swap-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+@media (hover: hover) {
+  a:hover > .dunc-swap .dunc-swap-text {
+    opacity: 1;
+    transform: none;
+  }
+  a:hover > .dunc-swap .dunc-swap-icon {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.8);
+  }
+}
+a:focus-visible > .dunc-swap .dunc-swap-text {
+  opacity: 1;
+  transform: none;
+}
+a:focus-visible > .dunc-swap .dunc-swap-icon {
+  opacity: 0;
+  transform: translateY(-9px) scale(0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dunc-swap-text,
+  .dunc-swap-icon {
+    transition: opacity 0.15s ease;
+    transform: none !important;
+  }
+}
+
+
+/* Product facts tabs: the panel eases in when the tab changes */
+@keyframes dunc-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.dunc-tabpanel {
+  animation: dunc-tab-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dunc-tabpanel {
+    animation: none;
+  }
+}
+
+/* "Inside the can": DUNC overrides for the Annnimate Feature Dialog */
+.dunc-dialog .fdg_stage {
+  --fdg-bg: transparent;
+  --fdg-fg: var(--color-ink);
+  --fdg-tile: var(--color-paper);
+  --fdg-sans: var(--font-body-face), system-ui, sans-serif;
+  --fdg-serif: var(--font-display-face), Impact, sans-serif;
+  min-height: 0;
+  padding: 0;
+}
+.dunc-dialog .fdg_tile {
+  width: 100%;
+  min-height: clamp(320px, 46vw, 520px);
+}
+.dunc-dialog .fdg_tile_title,
+.dunc-dialog .fdg_sheet_title,
+.dunc-dialog .fdg_stat_num {
+  font-family: var(--font-display-face), Impact, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+/* The dialog's own action button has no behaviour; the close button does the job. */
+.dunc-dialog .fdg_actions {
+  display: none;
+}
+
+
+/* Hero autoplay bars: one per slide, the active one fills until the next slide */
+.dunc-hero-bars {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: clamp(18px, 2.4vw, 34px);
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+.dunc-hero-bars span {
+  position: relative;
+  display: block;
+  width: clamp(40px, 6vw, 84px);
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(250, 247, 240, 0.28);
+}
+.dunc-hero-bars span.is-done {
+  background: rgba(250, 247, 240, 0.7);
+}
+.dunc-hero-bars i {
+  position: absolute;
+  inset: 0;
+  background: var(--color-gold);
+  transform-origin: left center;
+  animation: dunc-bar-fill linear both;
+}
+@keyframes dunc-bar-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dunc-hero-bars { display: none; }
+}
+
+/* Loader: a can fills up, then the camera goes into it */
+html[data-seen] .dunc-loader { display: none; }
+.dunc-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--color-ink);
+  color: var(--color-cream);
+  overflow: hidden;
+}
+.dunc-loader_logo {
+  position: absolute;
+  top: clamp(28px, 7svh, 72px);
+  left: 50%;
+  width: clamp(120px, 16vw, 200px);
+  aspect-ratio: 960 / 450;
+  transform: translateX(-50%);
+  background: var(--color-cream);
+  -webkit-mask: url(/dunc-logo.webp) center / contain no-repeat;
+  mask: url(/dunc-logo.webp) center / contain no-repeat;
+}
+.dunc-loader_can {
+  --h: min(52svh, 460px);
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  height: var(--h);
+  aspect-ratio: 140 / 336;
+  margin: calc(var(--h) / -2) 0 0 calc(var(--h) * 140 / 336 / -2);
+  transform-origin: 50% 80%;
+  will-change: transform;
+  filter: drop-shadow(0 24px 30px rgba(0, 0, 0, 0.55));
+}
+.dunc-loader_can svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.dunc-loader_glow {
+  position: absolute;
+  top: 53%;
+  left: 50%;
+  width: min(70svh, 620px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0;
+}
+.dunc-loader_wave { animation: dunc-wave 1.1s linear infinite; }
+@keyframes dunc-wave {
+  to { transform: translateX(-60px); }
+}
+.dunc-loader_bubble {
+  opacity: 0;
+  animation: dunc-bubble 2.4s ease-in infinite;
+}
+@keyframes dunc-bubble {
+  0% { transform: translateY(0); opacity: 0; }
+  15% { opacity: 0.55; }
+  100% { transform: translateY(-250px); opacity: 0; }
+}
+.dunc-loader_foot {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: clamp(20px, 3vw, 40px);
+}
+.dunc-loader_num {
+  font-size: clamp(64px, 13vw, 200px);
+  line-height: 0.8;
+  color: var(--color-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+
+
+
