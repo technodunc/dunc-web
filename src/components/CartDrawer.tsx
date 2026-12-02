@@ -6,12 +6,13 @@ import { useEffect } from "react";
 import { keyOf, useCart } from "./Cart";
 import {
   FREE_SHIPPING_AT,
-  getProduct,
   inr,
   packPrice,
 } from "@/lib/products";
+import { useGetProduct } from "./CatalogProvider";
 
 export function CartDrawer() {
+  const getProduct = useGetProduct();
   const { items, total, open, setOpen, setQty } = useCart();
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export function CartDrawer() {
                       </button>
                     </div>
                     <p className="font-bold">
-                      {inr(i.qty * packPrice(i.pack, i.subscribe))}
+                      {inr(i.qty * packPrice(p.price, i.pack, i.subscribe))}
                     </p>
                   </div>
                 </div>

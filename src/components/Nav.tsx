@@ -6,6 +6,7 @@ import FloatingNavbar, {
   type FloatingNavbarApi,
 } from "./annnimate/floating-navbar";
 import { useCart } from "./Cart";
+import { DuncLogo } from "./DuncLogo";
 
 const ico = {
   viewBox: "0 0 24 24",
@@ -152,6 +153,7 @@ export function Nav() {
         className="dunc-nav"
         wordmark="dunc"
         mark="dunc"
+        logo={<DuncLogo title={null} className="block h-[26px] w-auto" />}
         links={LINKS}
         ctaLabel={swap(
           `Cart (${count})`,

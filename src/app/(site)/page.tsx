@@ -7,7 +7,7 @@ import { VelocityMarquee } from "@/components/VelocityMarquee";
 import ProcessRail from "@/components/annnimate/process-rail";
 import { HeroSlider } from "@/components/HeroSlider";
 import { ProductCard } from "@/components/ProductCard";
-import { products } from "@/lib/products";
+import { getProducts } from "@/lib/catalog";
 import { faqs, steps } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -31,7 +31,8 @@ const marquee = [
 ];
 
 
-export default function Home() {
+export default async function Home() {
+  const products = await getProducts();
   return (
     <>
       {/* HERO: curtain slider */}

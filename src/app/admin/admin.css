@@ -1,0 +1,284 @@
+@import "tailwindcss";
+
+/* Admin portal styles. Separate from the storefront's globals.css: the two
+   never load together, because each has its own root layout.
+   Look: neutral greys, hairline borders, small radii, Geist type. */
+
+@theme inline {
+  --color-bg: var(--a-bg);
+  --color-surface: var(--a-surface);
+  --color-raised: var(--a-raised);
+  --color-line: var(--a-line);
+  --color-line-strong: var(--a-line-strong);
+  --color-fg: var(--a-fg);
+  --color-muted: var(--a-muted);
+  --color-faint: var(--a-faint);
+  --color-accent: var(--a-accent);
+  --color-danger: var(--a-danger);
+  --color-danger-soft: var(--a-danger-soft);
+  --color-success: var(--a-success);
+  --color-success-soft: var(--a-success-soft);
+  --color-warn: var(--a-warn);
+  --color-warn-soft: var(--a-warn-soft);
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
+}
+
+:root {
+  color-scheme: light dark;
+  --a-bg: #fafafa;
+  --a-surface: #ffffff;
+  --a-raised: #f5f5f5;
+  --a-line: #eaeaea;
+  --a-line-strong: #d4d4d4;
+  --a-fg: #171717;
+  --a-muted: #666666;
+  --a-faint: #8f8f8f;
+  --a-accent: #0068d6;
+  --a-danger: #cb2a2f;
+  --a-danger-soft: #fdecec;
+  --a-success: #107d32;
+  --a-success-soft: #e8f6ec;
+  --a-warn: #a35200;
+  --a-warn-soft: #fff4e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --a-bg: #000000;
+    --a-surface: #0a0a0a;
+    --a-raised: #171717;
+    --a-line: #242424;
+    --a-line-strong: #3d3d3d;
+    --a-fg: #ededed;
+    --a-muted: #a1a1a1;
+    --a-faint: #7d7d7d;
+    --a-accent: #52a8ff;
+    --a-danger: #ff6166;
+    --a-danger-soft: #3c1618;
+    --a-success: #62c073;
+    --a-success-soft: #0f2e18;
+    --a-warn: #ffb224;
+    --a-warn-soft: #341c00;
+  }
+}
+
+html {
+  background: var(--a-bg);
+  color: var(--a-fg);
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 0;
+}
+::selection {
+  background: color-mix(in srgb, var(--a-accent) 25%, transparent);
+}
+:focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+
+/* Buttons. 36px tall on desktop, 40px on touch screens. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-surface);
+  color: var(--a-fg);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    opacity 0.15s;
+}
+.btn:hover {
+  background: var(--a-raised);
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--a-fg);
+  border-color: var(--a-fg);
+  color: var(--a-bg);
+}
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--a-fg) 85%, var(--a-bg));
+}
+.btn-danger {
+  color: var(--a-danger);
+}
+.btn-danger:hover {
+  background: var(--a-danger-soft);
+  border-color: var(--a-danger);
+}
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.btn-sm {
+  height: 2rem;
+  padding: 0 0.625rem;
+  font-size: 0.8125rem;
+}
+@media (pointer: coarse) {
+  .btn {
+    height: 2.5rem;
+  }
+  .btn-sm {
+    height: 2.25rem;
+  }
+}
+
+/* Form fields */
+.field-label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--a-fg);
+}
+.field-hint {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--a-muted);
+}
+.field-error {
+  margin-top: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--a-danger);
+}
+.input {
+  display: block;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.4375rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-surface);
+  color: var(--a-fg);
+  font-size: 0.875rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.input::placeholder {
+  color: var(--a-faint);
+}
+.input:hover {
+  border-color: var(--a-faint);
+}
+.input:focus {
+  outline: none;
+  border-color: var(--a-fg);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-fg) 12%, transparent);
+}
+.input[aria-invalid="true"] {
+  border-color: var(--a-danger);
+}
+textarea.input {
+  resize: vertical;
+  line-height: 1.5;
+}
+@media (pointer: coarse) {
+  /* 16px stops iOS zooming the page when a field is focused. */
+  .input {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+}
+
+.card {
+  border: 1px solid var(--a-line);
+  border-radius: 8px;
+  background: var(--a-surface);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--a-raised);
+  color: var(--a-muted);
+  white-space: nowrap;
+}
+.badge-success {
+  background: var(--a-success-soft);
+  color: var(--a-success);
+}
+.badge-warn {
+  background: var(--a-warn-soft);
+  color: var(--a-warn);
+}
+.badge-danger {
+  background: var(--a-danger-soft);
+  color: var(--a-danger);
+}
+
+.spin {
+  animation: admin-spin 0.8s linear infinite;
+}
+@keyframes admin-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 2.4s;
+  }
+  .btn,
+  .input {
+    transition: none;
+  }
+}
+
+/* Dropdowns: our own chevron, set in from the edge like the text is. */
+select.input {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238f8f8f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+  text-overflow: ellipsis;
+}
+
+/* Chart colours. Fixed order, checked for colour-blind separation on both
+   surfaces; the dark set is the same hues stepped for the dark surface. */
+:root {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-5: #ee7fac;
+  --viz-other: #a3a3a3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --viz-3: #00a888;
+    --viz-4: #d28e05;
+    --viz-5: #e24d8b;
+    --viz-other: #5c5c5c;
+  }
+}

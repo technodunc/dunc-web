@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { Bebas_Neue, DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/components/Cart";
+import { CatalogProvider } from "@/components/CatalogProvider";
 import { CartDrawer } from "@/components/CartDrawer";
 import { Footer } from "@/components/Footer";
 import { Loader } from "@/components/Loader";
 import { Nav } from "@/components/Nav";
 import { ScrollFX } from "@/components/ScrollFX";
 import { WebMCP } from "@/components/WebMCP";
+import { getCities, getProducts } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
 const display = Bebas_Neue({ weight: "400", subsets: ["latin"], variable: "--font-display-face" });
@@ -18,20 +20,26 @@ const fraunces = Fraunces({
   variable: "--font-fraunces",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  title: { default: site.title, template: "%s — DUNC" },
-  description: site.description,
-  openGraph: {
-    title: site.title,
+export async function generateMetadata(): Promise<Metadata> {
+  const [first] = await getProducts();
+  return {
+    metadataBase: new URL(site.url),
+    title: { default: site.title, template: "%s — DUNC" },
     description: site.description,
-    images: ["/products/mint-mojito.webp"],
-  },
-};
+    openGraph: {
+      title: site.title,
+      description: site.description,
+      images: first?.image ? [first.image] : [],
+    },
+  };
+}
 
-export default function RootLayout({
+// Storefront shell. Products and delivery cities are read from the database
+// here and handed to every client component through CatalogProvider.
+export default async function SiteLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const [products, cities] = await Promise.all([getProducts(), getCities()]);
   return (
     <html
       lang="en"
@@ -51,6 +59,7 @@ export default function RootLayout({
         <link rel="help" type="text/plain" href="/llms.txt" title="llms.txt" />
       </head>
       <body suppressHydrationWarning>
+        <CatalogProvider products={products} cities={cities}>
         <CartProvider>
           <Loader />
           <Nav />
@@ -60,6 +69,7 @@ export default function RootLayout({
           <ScrollFX />
           <WebMCP />
         </CartProvider>
+        </CatalogProvider>
       </body>
     </html>
   );

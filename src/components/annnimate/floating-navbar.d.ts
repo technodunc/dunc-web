@@ -1,5 +1,5 @@
 // Types for the Annnimate Floating Navbar (the component ships as JSX).
-import type { ForwardRefExoticComponent, RefAttributes } from "react";
+import type { ForwardRefExoticComponent, ReactNode, RefAttributes } from "react";
 
 export type FloatingNavbarProps = {
   className?: string;
@@ -10,6 +10,8 @@ export type FloatingNavbarProps = {
   offset?: number;
   mark?: string;
   wordmark?: string;
+  /** Artwork shown in place of the mark text. */
+  logo?: ReactNode;
   links?: { label: React.ReactNode; href: string }[];
   ctaLabel?: React.ReactNode;
   ctaHref?: string;

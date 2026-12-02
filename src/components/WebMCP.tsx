@@ -5,12 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCart } from "./Cart";
 import {
   PACKS,
-  getProduct,
   ingredients,
   inr,
   packPrice,
-  products,
 } from "@/lib/products";
+import { useCities, useGetProduct, useProducts } from "./CatalogProvider";
 import { site } from "@/lib/site";
 
 type Tool = {
@@ -32,6 +31,9 @@ const text = (data: unknown) => ({
 // navigator.modelContext. Does nothing in browsers without it.
 export function WebMCP() {
   const cart = useCart();
+  const products = useProducts();
+  const getProduct = useGetProduct();
+  const cities = useCities();
   const router = useRouter();
   const ref = useRef(cart);
   useEffect(() => {
@@ -59,9 +61,10 @@ export function WebMCP() {
               description: p.description,
               notes: p.tags,
               url: `${site.url}/shop/${p.slug}`,
+              prices: PACKS.map((n) => ({ cans: n, price: inr(packPrice(p.price, n)) })),
             })),
-            packs: PACKS.map((n) => ({ cans: n, price: inr(packPrice(n)) })),
-            delivery_cities: site.cities,
+            packs: [...PACKS],
+            delivery_cities: cities.map((c) => c.name),
           }),
       },
       {
@@ -118,7 +121,7 @@ export function WebMCP() {
             pack: i.pack,
             quantity: i.qty,
             subscribe: i.subscribe,
-            line_total: inr(i.qty * packPrice(i.pack, i.subscribe)),
+            line_total: inr(i.qty * packPrice(getProduct(i.slug)?.price ?? 0, i.pack, i.subscribe)),
           }));
           return text({
             items: lines,
@@ -156,7 +159,7 @@ export function WebMCP() {
           mc.unregisterTool?.(t.name);
         } catch {}
       });
-  }, [router]);
+  }, [router, products, getProduct, cities]);
 
   return null;
 }

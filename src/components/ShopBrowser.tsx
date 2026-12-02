@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ProductCard } from "./ProductCard";
-import { products } from "@/lib/products";
+import { useProducts } from "./CatalogProvider";
 
 const SORTS = [
   { id: "featured", label: "Featured" },
@@ -11,14 +11,18 @@ const SORTS = [
 ] as const;
 type Sort = (typeof SORTS)[number]["id"];
 
-// Every taste a flavour is tagged with, in the order they first appear.
-const TASTES = Array.from(new Set(products.flatMap((p) => p.profile)));
 
 /**
  * Search, taste filters and sort for the shop grid.
  * Desktop: one row. Phones: search on top, then a swipeable row of chips.
  */
 export function ShopBrowser() {
+  const products = useProducts();
+  // Every taste a flavour is tagged with, in the order they first appear.
+  const TASTES = useMemo(
+    () => Array.from(new Set(products.flatMap((p) => p.profile))),
+    [products],
+  );
   const [q, setQ] = useState("");
   const [tastes, setTastes] = useState<string[]>([]);
   const [sort, setSort] = useState<Sort>("featured");
@@ -39,7 +43,7 @@ export function ShopBrowser() {
     if (sort === "az") hit.sort((a, b) => a.name.localeCompare(b.name));
     if (sort === "za") hit.sort((a, b) => b.name.localeCompare(a.name));
     return hit;
-  }, [q, tastes, sort]);
+  }, [products, q, tastes, sort]);
 
   const toggle = (t: string) =>
     setTastes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));

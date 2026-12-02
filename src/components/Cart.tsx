@@ -8,7 +8,8 @@ import {
   useMemo,
   useState,
 } from "react";
-import { getProduct, packPrice } from "@/lib/products";
+import { useGetProduct } from "./CatalogProvider";
+import { packPrice } from "@/lib/products";
 
 export type CartItem = {
   slug: string;
@@ -35,7 +36,8 @@ export const keyOf = (i: Omit<CartItem, "qty">) =>
 const STORE = "dunc-cart";
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+  const getProduct = useGetProduct();
+  const [stored, setItems] = useState<CartItem[]>([]);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -44,7 +46,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const raw = localStorage.getItem(STORE);
       if (raw) {
         const parsed = JSON.parse(raw) as CartItem[];
-        setItems(parsed.filter((i) => getProduct(i.slug)));
+        if (Array.isArray(parsed)) setItems(parsed);
       }
     } catch {}
     setLoaded(true);
@@ -53,9 +55,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(STORE, JSON.stringify(items));
+      localStorage.setItem(STORE, JSON.stringify(stored));
     } catch {}
-  }, [items, loaded]);
+  }, [stored, loaded]);
 
   const add = useCallback<CartCtx["add"]>((item, qty = 1) => {
     setItems((prev) => {
@@ -79,13 +81,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clear = useCallback(() => setItems([]), []);
 
   const value = useMemo<CartCtx>(() => {
+    // A product can be unpublished after it was added; such lines drop out.
+    const items = stored.filter((i) => getProduct(i.slug));
     const count = items.reduce((n, i) => n + i.qty, 0);
     const total = items.reduce(
-      (n, i) => n + i.qty * packPrice(i.pack, i.subscribe),
+      (n, i) => n + i.qty * packPrice(getProduct(i.slug)!.price, i.pack, i.subscribe),
       0,
     );
     return { items, count, total, open, setOpen, add, setQty, clear };
-  }, [items, open, add, setQty, clear]);
+  }, [stored, getProduct, open, add, setQty, clear]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { products, type Product } from "@/lib/products";
+import { useProducts } from "./CatalogProvider";
+import type { Product } from "@/lib/products";
 
 const R = 0.265; // can radius
 const BODY_RATIO = 2.58; // label height / can diameter, measured from the photos
@@ -50,6 +51,12 @@ export function Can3D({
   const host = useRef<HTMLDivElement>(null);
   const api = useRef<Api | null>(null);
   const current = useRef(p);
+  // Every flavour, so a travelling can can preload all the labels.
+  const products = useProducts();
+  const all = useRef(products);
+  useEffect(() => {
+    all.current = products;
+  }, [products]);
   const [ready, setReady] = useState(false);
   const [grabbing, setGrabbing] = useState(false);
 
@@ -102,6 +109,9 @@ export function Can3D({
         const hit = labels.get(prod.slug);
         if (hit) return hit;
         const img = new window.Image();
+        // The photo comes from Supabase Storage; without this the canvas
+        // is tainted and cannot be used as a WebGL texture.
+        img.crossOrigin = "anonymous";
         img.src = prod.image;
         await img.decode();
         const cv = buildLabel(img, prod.can);
@@ -133,7 +143,7 @@ export function Can3D({
         label.colorSpace = THREE.SRGBColorSpace;
         label.anisotropy = renderer.capabilities.getMaxAnisotropy();
         paint(shown);
-        if (mix) await Promise.all(products.map(loadCanvas));
+        if (mix) await Promise.all(all.current.map(loadCanvas));
       } catch {
         renderer.dispose();
         return;

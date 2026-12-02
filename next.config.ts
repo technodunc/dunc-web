@@ -5,7 +5,17 @@ const wantsMarkdown = [
   { type: "header" as const, key: "accept", value: "(.*)text/markdown(.*)" },
 ];
 
+// Every image is served from Supabase Storage (see src/lib/storage.ts).
+const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
+  ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+  : undefined;
+
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: supabaseHost
+      ? [{ protocol: "https", hostname: supabaseHost, pathname: "/storage/v1/object/public/**" }]
+      : [],
+  },
   turbopack: {
     rules: {
       "*.css": {
@@ -20,7 +30,7 @@ const nextConfig: NextConfig = {
         // Content negotiation: same URL, markdown when the client asks for it.
         { source: "/", has: wantsMarkdown, destination: "/md" },
         {
-          source: "/:path((?!md|_next|api|products|llms\\.txt).+)",
+          source: "/:path((?!md|_next|api|admin|products|llms\\.txt).+)",
           has: wantsMarkdown,
           destination: "/md/:path",
         },

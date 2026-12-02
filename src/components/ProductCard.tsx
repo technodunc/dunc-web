@@ -4,11 +4,12 @@ import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "./Cart";
-import { PACKS, inr, packPrice, type Product } from "@/lib/products";
+import { PACKS, inr, packPrice, soldOut, type Product } from "@/lib/products";
 
 export function ProductCard({ p, i = 0 }: { p: Product; i?: number }) {
   const { add } = useCart();
   const [added, setAdded] = useState(false);
+  const out = soldOut(p);
   return (
     <article
       data-reveal
@@ -44,7 +45,7 @@ export function ProductCard({ p, i = 0 }: { p: Product; i?: number }) {
         <p className="mt-2 font-serif text-lg italic">{p.tagline}</p>
         <div className="mt-6 flex items-center justify-between gap-3">
           <p className="text-sm font-semibold">
-            {PACKS[0]} cans · {inr(packPrice(PACKS[0]))}
+            {out ? "Sold out" : `${PACKS[0]} cans · ${inr(packPrice(p.price, PACKS[0]))}`}
           </p>
           <button
             onClick={() => {
@@ -52,8 +53,9 @@ export function ProductCard({ p, i = 0 }: { p: Product; i?: number }) {
               setAdded(true);
               setTimeout(() => setAdded(false), 1400);
             }}
-            aria-label={`Add ${PACKS[0]} cans of ${p.name} to cart`}
-            className="group/add relative z-10 flex h-12 items-center rounded-full px-3.5 text-sm font-bold transition-transform duration-300 active:scale-95"
+            aria-label={out ? `${p.name} is sold out` : `Add ${PACKS[0]} cans of ${p.name} to cart`}
+            disabled={out}
+            className="group/add relative z-10 flex h-12 items-center rounded-full px-3.5 text-sm font-bold transition-transform duration-300 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             style={{ background: p.colors.deep, color: p.colors.soft }}
           >
             <svg

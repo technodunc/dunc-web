@@ -7,33 +7,36 @@ import {
   SUBSCRIBE_DISCOUNT,
   inr,
   packPrice,
+  soldOut,
   type Product,
 } from "@/lib/products";
-import { site } from "@/lib/site";
+import { useCities } from "./CatalogProvider";
 
 // The purchase panel on a flavour page: price, pack size, how often,
 // quantity, add to cart. One card, light borders, one strong button.
 export function BuyBox({ p }: { p: Product }) {
   const { add } = useCart();
+  const cities = useCities();
+  const out = soldOut(p);
   const [pack, setPack] = useState<number>(PACKS[0]);
   const [subscribe, setSubscribe] = useState(false);
   const [qty, setQty] = useState(1);
   const { deep, soft } = p.colors;
 
-  const unit = packPrice(pack, subscribe);
+  const unit = packPrice(p.price, pack, subscribe);
   const total = qty * unit;
-  const full = qty * packPrice(pack);
+  const full = qty * packPrice(p.price, pack);
   const perCan = Math.round(unit / pack);
   const line = `${deep}26`; // hairline in the flavour's dark shade
   const tint = `${deep}12`;
 
   const plans = [
-    { sub: false, title: "One-time", note: "A single delivery", price: packPrice(pack) },
+    { sub: false, title: "One-time", note: "A single delivery", price: packPrice(p.price, pack) },
     {
       sub: true,
       title: "Every 4 weeks",
       note: "A fresh pack every month",
-      price: packPrice(pack, true),
+      price: packPrice(p.price, pack, true),
     },
   ];
 
@@ -165,15 +168,16 @@ export function BuyBox({ p }: { p: Product }) {
         </div>
         <button
           onClick={() => add({ slug: p.slug, pack, subscribe }, qty)}
-          className="h-14 flex-1 rounded-full text-base font-bold transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98]"
+          disabled={out}
+          className="h-14 flex-1 rounded-full text-base font-bold transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100"
           style={{ background: deep, color: soft }}
         >
-          Add to cart
+          {out ? "Sold out" : "Add to cart"}
         </button>
       </div>
 
       <p className="mt-4 text-center text-xs opacity-65">
-        Delivered in {site.cities.join(" & ")}. Pay by UPI, card or netbanking at checkout.
+        Delivered in {cities.map((c) => c.name).join(" & ")}. Pay by UPI, card or netbanking at checkout.
       </p>
     </div>
   );

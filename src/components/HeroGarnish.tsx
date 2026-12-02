@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
+import { asset } from "@/lib/storage";
 
 type Item = {
   src: string;
@@ -171,7 +172,7 @@ export function HeroGarnish({ slug, layer }: { slug: string; layer: "back" | "fr
               <div className="bob" style={{ "--i": i + (it.back ? 3 : 0) } as React.CSSProperties}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={`/garnish/${it.src}.webp`}
+                  src={asset(`garnish/${it.src}.webp`)}
                   alt=""
                   draggable={false}
                   loading={s === "mint-mojito" ? "eager" : "lazy"}

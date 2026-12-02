@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ShopBrowser } from "@/components/ShopBrowser";
-import { PACKS, SUBSCRIBE_DISCOUNT, products } from "@/lib/products";
-import { site } from "@/lib/site";
+import { getCities, getProducts } from "@/lib/catalog";
+import { PACKS, SUBSCRIBE_DISCOUNT } from "@/lib/products";
 
 export const metadata: Metadata = {
   title: "Shop",
@@ -17,7 +17,8 @@ const facts = [
   [`${SUBSCRIBE_DISCOUNT * 100}%`, "off when you subscribe"],
 ];
 
-export default function Shop() {
+export default async function Shop() {
+  const [products, cities] = await Promise.all([getProducts(), getCities()]);
   return (
     <div className="intro px-4 pb-24 pt-28 md:px-6 md:pt-36">
       <div className="mx-auto max-w-6xl">
@@ -31,7 +32,7 @@ export default function Shop() {
           </h1>
           <p className="fade max-w-sm pb-2 text-stone md:text-right">
             {products.length} flavours in 250 ml cans. Delivered in{" "}
-            {site.cities.join(" & ")}.
+            {cities.map((c) => c.name).join(" & ")}.
           </p>
         </div>
 

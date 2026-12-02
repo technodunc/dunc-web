@@ -5,15 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { keyOf, useCart } from "./Cart";
-import {
-  CITIES,
-  CITY_NAMES,
-  shippingSchema,
-  totals,
-  type City,
-  type Shipping,
-} from "@/lib/checkout";
-import { FREE_SHIPPING_AT, getProduct, inr, packPrice } from "@/lib/products";
+import { useCities, useGetProduct } from "./CatalogProvider";
+import { shippingSchema, totals, type Shipping } from "@/lib/checkout";
+import { FREE_SHIPPING_AT, inr, packPrice } from "@/lib/products";
 
 type Field = keyof Shipping;
 type Errors = Partial<Record<Field, string>>;
@@ -54,6 +48,8 @@ const EMPTY: Record<Field, string> = {
  */
 export function Checkout() {
   const { items, setQty, clear } = useCart();
+  const getProduct = useGetProduct();
+  const cities = useCities();
   const router = useRouter();
   const [v, setV] = useState(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
@@ -69,7 +65,7 @@ export function Checkout() {
     return () => clearTimeout(t);
   }, []);
 
-  const t = totals(items);
+  const t = totals(items, (slug) => getProduct(slug)?.price ?? 0);
   const count = items.reduce((n, i) => n + i.qty, 0);
   const set = (k: Field) => (e: { target: { value: string } }) =>
     setV((cur) => ({ ...cur, [k]: e.target.value }));
@@ -77,7 +73,7 @@ export function Checkout() {
   const pay = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice(null);
-    const parsed = shippingSchema.safeParse(v);
+    const parsed = shippingSchema(cities).safeParse(v);
     if (!parsed.success) {
       const next: Errors = {};
       for (const issue of parsed.error.issues) {
@@ -103,7 +99,9 @@ export function Checkout() {
         setNotice(
           order.error === "not_configured"
             ? "Online payment is not switched on yet. The Razorpay keys still need to be added to this site."
-            : "We could not start the payment. Check your details and try again.",
+            : order.error === "out_of_stock"
+              ? `We do not have that many cans of ${order.name} left. Reduce the quantity and try again.`
+              : "We could not start the payment. Check your details and try again.",
         );
         return;
       }
@@ -132,6 +130,7 @@ export function Checkout() {
             body: JSON.stringify({
               orderId: order.orderId,
               token: order.token,
+              stock: order.stock,
               razorpay_payment_id: r.razorpay_payment_id,
               razorpay_signature: r.razorpay_signature,
             }),
@@ -193,7 +192,7 @@ export function Checkout() {
       )}
     </label>
   );
-  const state = v.city ? CITIES[v.city as City]?.state : "";
+  const state = cities.find((c) => c.name === v.city)?.state ?? "";
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
@@ -231,9 +230,9 @@ export function Checkout() {
                   <option value="" disabled>
                     Choose
                   </option>
-                  {CITY_NAMES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                  {cities.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name}
                     </option>
                   ))}
                 </select>
@@ -313,7 +312,7 @@ export function Checkout() {
                           +
                         </button>
                       </div>
-                      <p className="font-bold tabular-nums">{inr(i.qty * packPrice(i.pack, i.subscribe))}</p>
+                      <p className="font-bold tabular-nums">{inr(i.qty * packPrice(p.price, i.pack, i.subscribe))}</p>
                     </div>
                   </div>
                 </li>

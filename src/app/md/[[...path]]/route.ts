@@ -7,7 +7,7 @@ export async function GET(
   ctx: { params: Promise<{ path?: string[] }> },
 ) {
   const { path } = await ctx.params;
-  const md = markdownFor((path ?? []).join("/"));
+  const md = await markdownFor((path ?? []).join("/"));
   if (!md) return new Response("Not found\n", { status: 404 });
   return new Response(md, {
     headers: {

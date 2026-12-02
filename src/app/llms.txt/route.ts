@@ -1,16 +1,17 @@
-import { products } from "@/lib/products";
+import { getCities, getProducts } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
 export async function GET() {
+  const [products, cities] = await Promise.all([getProducts(), getCities()]);
   const body = `# DUNC
 
-> Small-batch sparkling kombucha brewed in India with real tea, botanicals and fruit. Three 250 ml cans, less than 4 g sugar each. Order online with delivery in ${site.cities.join(" and ")}.
+> Small-batch sparkling kombucha brewed in India with real tea, botanicals and fruit. ${products.length} flavours in 250 ml cans, less than 4 g sugar each. Order online with delivery in ${cities.map((c) => c.name).join(" and ")}.
 
 Every page has a markdown twin. Add \`.md\` to the URL, or send \`Accept: text/markdown\`.
 
 ## Pages
 
-- [Home](${site.url}/index.md): the brand, the three flavours, how it is made, FAQ
+- [Home](${site.url}/index.md): the brand, the flavours, how it is made, FAQ
 - [Shop](${site.url}/shop.md): all flavours, pack sizes and how to order
 
 ## Flavours

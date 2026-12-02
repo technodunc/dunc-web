@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Can3D, type CanMix } from "./Can3D";
-import { getProduct, products } from "@/lib/products";
+import { useProducts } from "./CatalogProvider";
 import { useTravel } from "@/lib/useTravel";
 
 const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n));
@@ -24,17 +24,19 @@ const smooth = (t: number) => {
  * PanelCan render the slots (and their own can when this one is off).
  */
 export function TravelCan() {
+  const products = useProducts();
+  const first = products[0]?.slug ?? "";
   const travel = useTravel();
   const box = useRef<HTMLDivElement>(null);
-  const want = useRef(products[0].slug);
+  const want = useRef(first);
   // What the can's label shows: a blend of two flavours, set every frame.
   const mix = useRef<CanMix | null>({
-    a: products[0].slug,
-    b: products[0].slug,
+    a: first,
+    b: first,
     t: 0,
     kick: 0,
   });
-  const [slug, setSlug] = useState(products[0].slug);
+  const [slug, setSlug] = useState(first);
 
   useEffect(() => {
     if (!travel) return;
@@ -147,8 +149,8 @@ export function TravelCan() {
     return () => cancelAnimationFrame(raf);
   }, [travel]);
 
-  if (!travel) return null;
-  const p = getProduct(slug) ?? products[0];
+  const p = products.find((x) => x.slug === slug) ?? products[0];
+  if (!travel || !p) return null;
 
   return (
     <div

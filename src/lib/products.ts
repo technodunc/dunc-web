@@ -1,4 +1,8 @@
+// Products live in the database (table `products`) and are edited in the
+// admin portal. Server code reads them with src/lib/catalog.ts; client
+// components get them from <CatalogProvider> via useProducts().
 export type Product = {
+  id: string;
   slug: string;
   name: string;
   tagline: string;
@@ -6,6 +10,7 @@ export type Product = {
   tags: string[];
   serve: string;
   syrup: string;
+  /** Full URL of the can photo (Supabase Storage). */
   image: string;
   /** bg = can colour, deep = dark shade for text and panels */
   colors: { bg: string; deep: string; soft: string };
@@ -13,58 +18,16 @@ export type Product = {
   can: { x: number; y: number; w: number; h: number };
   /** Broad taste groups, used by the shop filters. */
   profile: string[];
+  /** Soft colour backdrop for the home hero. */
+  heroImage: string;
+  /** INR per can. Set in the admin portal. */
+  price: number;
+  /** Cans in stock. Set in the admin portal. */
+  stock: number;
 };
 
-export const products: Product[] = [
-  {
-    slug: "mint-mojito",
-    name: "Mint Mojito",
-    tagline: "Fresh. Bright. Cooling.",
-    description:
-      "Crisp organic tea with peppermint and basil, a soft citrus edge and a whisper of warm spice.",
-    tags: ["Peppermint", "Basil", "Lemongrass", "Fresh citrus lift"],
-    serve:
-      "Best at 4–6°C. Drink it from the can, or pour over crushed ice with a mint sprig and a lime wheel.",
-    syrup: "Mint Mojito Syrup",
-    image: "/products/mint-mojito.webp",
-    profile: ["Herbal", "Citrus"],
-    can: { x: 120, y: 250, w: 331, h: 800 },
-    colors: { bg: "#b9d532", deep: "#17401a", soft: "#e9f2c0" },
-  },
-  {
-    slug: "passion-fruit",
-    name: "Passion Fruit",
-    tagline: "Tropical. Vibrant. Alive.",
-    description:
-      "Passion fruit tang over floral herbs and warm baking spices. It finishes dry, lively and lightly sparkling.",
-    tags: ["Passion fruit", "Chamomile", "Cardamom", "Warm baking spices"],
-    serve:
-      "Best at 4–6°C. Chill it and pour into a highball over ice. A basil leaf or a vanilla pod works well.",
-    syrup: "Passion Fruit Syrup",
-    image: "/products/passion-fruit.webp",
-    profile: ["Fruity", "Floral"],
-    can: { x: 110, y: 250, w: 346, h: 830 },
-    colors: { bg: "#f28a1e", deep: "#6e1717", soft: "#fde0bd" },
-  },
-  {
-    slug: "spiced-jamun",
-    name: "Spiced Jamun",
-    tagline: "Deep. Fruity. Distinctly Indian.",
-    description:
-      "Ripe jamun with clove, cinnamon and cardamom over a slow-brewed tea base. Bold, dry and Indian in character.",
-    tags: ["Jamun", "Clove", "Cinnamon", "Black cardamom"],
-    serve:
-      "Best at 4–8°C. Pour into a stemmed glass. Good with rich, fried and festive food.",
-    syrup: "Spiced Jamun Syrup",
-    image: "/products/spiced-jamun.webp",
-    profile: ["Fruity", "Spiced"],
-    can: { x: 95, y: 258, w: 325, h: 812 },
-    colors: { bg: "#b07ad6", deep: "#3a1157", soft: "#ead9f5" },
-  },
-];
-
-export const getProduct = (slug: string) =>
-  products.find((p) => p.slug === slug);
+/** Not enough cans left for even the smallest pack. */
+export const soldOut = (p: Pick<Product, "stock">) => p.stock < PACKS[0];
 
 export const ingredients = (p: Product) =>
   [
@@ -143,16 +106,16 @@ export const NUTRITION = {
 };
 
 // ---------------------------------------------------------------------------
-// PLACEHOLDER COMMERCE VALUES. The live site lists no prices yet.
-// Replace these before launch.
+// PLACEHOLDER COMMERCE VALUES. Replace these before launch.
+// The price per can is per product and comes from the database.
 // ---------------------------------------------------------------------------
-export const PRICE_PER_CAN = 150; // INR, placeholder
 export const PACKS = [6, 12, 24] as const;
 export type Pack = (typeof PACKS)[number];
 export const SUBSCRIBE_DISCOUNT = 0.15; // placeholder
 export const FREE_SHIPPING_AT = 1500; // INR, placeholder
 
-export const packPrice = (pack: number, subscribe = false) =>
-  Math.round(pack * PRICE_PER_CAN * (subscribe ? 1 - SUBSCRIBE_DISCOUNT : 1));
+/** Price of one pack, from the product's price per can. */
+export const packPrice = (pricePerCan: number, pack: number, subscribe = false) =>
+  Math.round(pack * pricePerCan * (subscribe ? 1 - SUBSCRIBE_DISCOUNT : 1));
 
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;

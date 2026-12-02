@@ -1,16 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Product } from "@/lib/products";
+import { submitReview } from "@/lib/review-actions";
 import {
   LIKES,
   MAX_PHOTOS,
-  SEED_REVIEWS,
   reviewSchema,
-  reviewStore,
   type Like,
   type Review,
 } from "@/lib/reviews";
+import { createClient } from "@/lib/supabase/client";
 
 const STAR = "M12 2.5l2.9 6.1 6.6.9-4.8 4.6 1.2 6.6L12 17.6l-5.900 3.100 1.200-6.600L2.500 9.500l6.600-.900z";
 
@@ -29,15 +29,17 @@ function Stars({ value, size = 18 }: { value: number; size?: number }) {
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** Shrink a photo in the browser so it is small enough to keep. */
-async function toDataUrl(file: File, max = 900): Promise<string> {
+/** Shrink a photo in the browser before it is uploaded. */
+async function toJpeg(file: File, max = 1200): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const cv = document.createElement("canvas");
   cv.width = Math.round(bmp.width * k);
   cv.height = Math.round(bmp.height * k);
   cv.getContext("2d")!.drawImage(bmp, 0, 0, cv.width, cv.height);
-  return cv.toDataURL("image/jpeg", 0.82);
+  return new Promise((resolve, reject) =>
+    cv.toBlob((b) => (b ? resolve(b) : reject(new Error("encode"))), "image/jpeg", 0.82),
+  );
 }
 
 type Errors = Partial<Record<"name" | "rating" | "title" | "body" | "liked" | "photos", string>>;
@@ -45,15 +47,10 @@ type Errors = Partial<Record<"name" | "rating" | "title" | "body" | "liked" | "p
 /**
  * Reviews for one flavour: a rating summary, what people liked most, the
  * reviews themselves, and a form to add one. The form is checked with zod
- * (src/lib/reviews.ts). There is no backend yet, so new reviews are kept in
- * this browser only; the page says so.
+ * (src/lib/reviews.ts), then saved as "pending": it appears here once an
+ * admin approves it. `reviews` are the approved ones, read on the server.
  */
-export function Reviews({ p }: { p: Product }) {
-  const mine = useSyncExternalStore(
-    reviewStore.subscribe,
-    reviewStore.get,
-    reviewStore.getServer,
-  );
+export function Reviews({ p, reviews }: { p: Product; reviews: Review[] }) {
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState(4);
   const [sent, setSent] = useState(false);
@@ -74,13 +71,7 @@ export function Reviews({ p }: { p: Product }) {
   const previews = useMemo(() => files.map((f) => URL.createObjectURL(f)), [files]);
   useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL(u)), [previews]);
 
-  const list = useMemo(
-    () =>
-      [...mine, ...SEED_REVIEWS]
-        .filter((r) => r.slug === p.slug)
-        .sort((a, b) => b.date.localeCompare(a.date)),
-    [mine, p.slug],
-  );
+  const list = reviews;
 
   const count = list.length;
   const avg = count ? list.reduce((n, r) => n + r.rating, 0) / count : 0;
@@ -127,19 +118,30 @@ export function Reviews({ p }: { p: Product }) {
     setErrors({});
     setBusy(true);
     try {
-      const photos = await Promise.all(files.map((f) => toDataUrl(f)));
-      const review: Review = {
-        id: `local-${Date.now()}`,
+      // Photos go straight to storage; the review row then points at them.
+      const supabase = createClient();
+      const photoPaths: string[] = [];
+      for (const f of files) {
+        const path = `submitted/${crypto.randomUUID()}.jpg`;
+        const { error } = await supabase.storage
+          .from("review-photos")
+          .upload(path, await toJpeg(f), { contentType: "image/jpeg" });
+        if (error) throw new Error("upload");
+        photoPaths.push(path);
+      }
+      const res = await submitReview({
         slug: p.slug,
         name: parsed.data.name,
-        date: new Date().toISOString().slice(0, 10),
         rating: parsed.data.rating,
         title: parsed.data.title,
         body: parsed.data.body,
         liked: parsed.data.liked,
-        photos,
-      };
-      reviewStore.add(review);
+        photoPaths,
+      });
+      if (!res.ok) {
+        setErrors({ body: res.error });
+        return;
+      }
       setName("");
       setRating(0);
       setTitle("");
@@ -149,7 +151,7 @@ export function Reviews({ p }: { p: Product }) {
       setOpen(false);
       setSent(true);
     } catch {
-      setErrors({ photos: "One of the photos could not be read. Remove it and try again." });
+      setErrors({ photos: "One of the photos could not be uploaded. Remove it and try again." });
     } finally {
       setBusy(false);
     }
@@ -229,7 +231,7 @@ export function Reviews({ p }: { p: Product }) {
         <div className="min-w-0">
           {sent && (
             <p role="status" className="mb-6 rounded-2xl bg-ink px-5 py-4 font-semibold text-cream">
-              Thank you. Your review is posted.
+              Thank you. Your review will appear here once we have checked it.
             </p>
           )}
 
@@ -393,7 +395,7 @@ export function Reviews({ p }: { p: Product }) {
                   {busy ? "Posting…" : "Post review"}
                 </button>
                 <p className="text-xs text-stone">
-                  Demo: reviews you post are saved in this browser only.
+                  Reviews are checked before they appear.
                 </p>
               </div>
             </form>

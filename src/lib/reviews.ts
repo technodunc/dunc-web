@@ -54,7 +54,6 @@ export type ReviewInput = z.infer<typeof reviewSchema>;
 
 export type Review = {
   id: string;
-  slug: string;
   name: string;
   /** ISO date */
   date: string;
@@ -62,89 +61,8 @@ export type Review = {
   title?: string;
   body: string;
   liked: Like[];
-  /** Data URLs (visitor uploads) or site paths */
+  /** Full URLs of photos in the review-photos storage bucket */
   photos: string[];
   /** Where a carried-over review came from */
   source?: string;
-};
-
-// The three reviews published on the previous drinkdunc.com, word for word
-// (read 2026-11-20). That site showed them under a 5-star rating and had no
-// titles or "liked" tags, so none are added here.
-export const SEED_REVIEWS: Review[] = [
-  {
-    id: "seed-1",
-    slug: "spiced-jamun",
-    name: "Rishu Anand",
-    date: "2026-11-15",
-    rating: 5,
-    body: "If you enjoy nostalgic Indian flavours reimagined in a modern, probiotic drink, this is an easy must-try. It’s bold, fizzy, and feels genuinely crafted rather than artificial. Will definitely be stocking up on more!",
-    liked: [],
-    photos: [],
-    source: "drinkdunc.com",
-  },
-  {
-    id: "seed-2",
-    slug: "passion-fruit",
-    name: "Aliviya",
-    date: "2026-11-10",
-    rating: 5,
-    body: "I love the idea of passion fruit kombucha. It was flavourful and fizzy. Love the packaging.",
-    liked: [],
-    photos: [],
-    source: "drinkdunc.com",
-  },
-  {
-    id: "seed-3",
-    slug: "spiced-jamun",
-    name: "Rishu A",
-    date: "2026-11-10",
-    rating: 5,
-    body: "I loved the Spiced Jamun flavour. It was so refreshing and flavourful. Would like to order more. Highly recommended. Thanks.",
-    liked: [],
-    photos: [],
-    source: "drinkdunc.com",
-  },
-];
-
-export const REVIEWS_KEY = "dunc-reviews-v1";
-
-// ---------------------------------------------------------------------------
-// Where visitor reviews live until there is a backend: this browser's
-// localStorage, read through a tiny store so React can subscribe to it.
-// Swap `add` and `get` for API calls when the backend exists.
-// ---------------------------------------------------------------------------
-const EMPTY: Review[] = [];
-let cache: Review[] | null = null;
-const listeners = new Set<() => void>();
-
-export const reviewStore = {
-  subscribe(cb: () => void) {
-    listeners.add(cb);
-    return () => {
-      listeners.delete(cb);
-    };
-  },
-  get(): Review[] {
-    if (cache === null) {
-      try {
-        cache = JSON.parse(localStorage.getItem(REVIEWS_KEY) || "[]") as Review[];
-      } catch {
-        cache = [];
-      }
-    }
-    return cache;
-  },
-  getServer(): Review[] {
-    return EMPTY;
-  },
-  add(r: Review) {
-    cache = [r, ...reviewStore.get()];
-    try {
-      localStorage.setItem(REVIEWS_KEY, JSON.stringify(cache));
-    } catch {
-      // Storage full (large photos): the review stays for this visit only.
-    }
-    listeners.forEach((l) => l());
-  },
 };

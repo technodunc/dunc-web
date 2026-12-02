@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BrandIcon, type Brand } from "./BrandIcon";
 import { FooterLogo } from "./FooterLogo";
-import { products } from "@/lib/products";
+import { getCities, getProducts } from "@/lib/catalog";
 import { site } from "@/lib/site";
 
 const socials: { name: Brand; label: string; href: string }[] = [
@@ -10,7 +10,9 @@ const socials: { name: Brand; label: string; href: string }[] = [
   { name: "whatsapp", label: "Message DUNC on WhatsApp", href: `https://wa.me/${site.whatsapp}` },
 ];
 
-const columns = [
+export async function Footer() {
+  const [products, cities] = await Promise.all([getProducts(), getCities()]);
+  const columns = [
   {
     title: "Shop",
     links: [
@@ -37,7 +39,6 @@ const columns = [
   },
 ] as { title: string; links: { label: string; href: string; dot?: string }[] }[];
 
-export function Footer() {
   return (
     <footer className="relative overflow-hidden bg-ink text-cream" data-nav-tone="light">
       {/* The three cans, as a stripe */}
@@ -73,7 +74,7 @@ export function Footer() {
             A different kind of refreshment. Kombucha, brewed slow and served cold.
           </p>
           <p className="mt-4 text-sm text-cream/60">
-            Now pouring in {site.cities.join(" & ")}.
+            Now pouring in {cities.map((c) => c.name).join(" & ")}.
           </p>
           <div className="mt-6 flex gap-3">
             {socials.map((s) => (

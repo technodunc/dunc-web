@@ -1,19 +1,18 @@
 import { z } from "zod";
-import { FREE_SHIPPING_AT, PACKS, getProduct, packPrice } from "./products";
+import { FREE_SHIPPING_AT, PACKS, packPrice } from "./products";
 
 /** Flat delivery fee below the free-delivery threshold. PLACEHOLDER: set the real fee. */
 export const DELIVERY_FEE = 80;
 
-/** Where DUNC delivers, with the state and the PIN code pattern for each city. */
-export const CITIES = {
-  Bengaluru: { state: "Karnataka", pin: /^56\d{4}$/ },
-  Jalandhar: { state: "Punjab", pin: /^144\d{3}$/ },
-} as const;
-export type City = keyof typeof CITIES;
-export const CITY_NAMES = Object.keys(CITIES) as [City, ...City[]];
+/** A city DUNC delivers to (table `delivery_cities`, edited in the admin portal). */
+export type DeliveryCity = { name: string; state: string; pinPrefix: string };
 
+const cityList = (cities: DeliveryCity[]) => cities.map((c) => c.name).join(" or ");
+
+// The slug is checked against the database on the server, where prices are
+// worked out; here it only has to look like a slug.
 export const cartItemSchema = z.object({
-  slug: z.string().refine((s) => !!getProduct(s), "Unknown flavour."),
+  slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Unknown flavour.").max(80),
   pack: z.number().refine((n) => (PACKS as readonly number[]).includes(n), "Unknown pack size."),
   subscribe: z.boolean(),
   qty: z.number().int().min(1).max(20),
@@ -22,7 +21,7 @@ export const cartSchema = z.array(cartItemSchema).min(1, "Your cart is empty.").
 export type CartLine = z.infer<typeof cartItemSchema>;
 
 /** Contact and delivery details. Messages are shown under each field as written. */
-export const shippingSchema = z
+export const shippingSchema = (cities: DeliveryCity[]) => z
   .object({
     email: z.string().trim().email("Enter a valid email address."),
     phone: z
@@ -40,36 +39,41 @@ export const shippingSchema = z
       .min(5, "Enter the house or flat number and street.")
       .max(120, "Keep this line under 120 characters."),
     address2: z.string().trim().max(120, "Keep this line under 120 characters.").optional(),
-    city: z.enum(CITY_NAMES, "Choose Bengaluru or Jalandhar."),
+    city: z
+      .string()
+      .refine((c) => cities.some((x) => x.name === c), `Choose ${cityList(cities)}.`),
     pincode: z.string().trim().regex(/^\d{6}$/, "Enter a 6-digit PIN code."),
     notes: z.string().trim().max(200, "Keep the note under 200 characters.").optional(),
   })
   .superRefine((v, ctx) => {
-    const city = CITIES[v.city as City];
-    if (city && /^\d{6}$/.test(v.pincode) && !city.pin.test(v.pincode)) {
+    const city = cities.find((c) => c.name === v.city);
+    if (city && /^\d{6}$/.test(v.pincode) && !v.pincode.startsWith(city.pinPrefix)) {
       ctx.addIssue({
         code: "custom",
         path: ["pincode"],
-        message: `That PIN code is not in ${v.city}. We deliver in Bengaluru and Jalandhar only.`,
+        message: `That PIN code is not in ${v.city}. We deliver in ${cityList(cities).replace(" or ", " and ")} only.`,
       });
     }
   });
-export type Shipping = z.infer<typeof shippingSchema>;
+export type Shipping = z.infer<ReturnType<typeof shippingSchema>>;
+
+/** Price per can for a slug; 0 when the product is unknown. */
+export type PriceOf = (slug: string) => number;
 
 /** Money is worked out from the product data, on the server as well as here. */
-export function totals(items: CartLine[]) {
+export function totals(items: CartLine[], priceOf: PriceOf) {
   const subtotal = items.reduce(
-    (n, i) => n + i.qty * packPrice(i.pack, i.subscribe),
+    (n, i) => n + i.qty * packPrice(priceOf(i.slug), i.pack, i.subscribe),
     0,
   );
   const delivery = subtotal === 0 || subtotal >= FREE_SHIPPING_AT ? 0 : DELIVERY_FEE;
   return { subtotal, delivery, total: subtotal + delivery };
 }
 
-export const describeItems = (items: CartLine[]) =>
+export const describeItems = (items: CartLine[], nameOf: (slug: string) => string) =>
   items
-    .map((i) => {
-      const p = getProduct(i.slug);
-      return `${i.qty} x ${p?.name ?? i.slug} (${i.pack} cans${i.subscribe ? ", every 4 weeks" : ""})`;
-    })
+    .map(
+      (i) =>
+        `${i.qty} x ${nameOf(i.slug)} (${i.pack} cans${i.subscribe ? ", every 4 weeks" : ""})`,
+    )
     .join("; ");

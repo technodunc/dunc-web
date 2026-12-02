@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import RotatingWords from "./annnimate/rotating-words";
+import { asset } from "@/lib/storage";
 
 // One photo per phrase, in public/moments (see CREDITS.md there).
 // The first three phrases are the brand's own lines; the rest are in the
@@ -53,9 +54,9 @@ export function WhoItsFor() {
           <div className="dunc-words-photos" aria-hidden>
             {MOMENTS.map((m, i) => (
               <picture key={m.img} data-on={i === active}>
-                <source media="(min-width: 768px)" srcSet={`/moments/${m.img}-1600.webp`} type="image/webp" />
+                <source media="(min-width: 768px)" srcSet={asset(`moments/${m.img}-1600.webp`)} type="image/webp" />
                 <img
-                  src={`/moments/${m.img}-800.webp`}
+                  src={asset(`moments/${m.img}-800.webp`)}
                   alt={m.alt}
                   loading="lazy"
                   decoding="async"

@@ -1,19 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import CurtainSlider from "./annnimate/curtain-slider";
 import { Can3D } from "./Can3D";
 import { HeroGarnish } from "./HeroGarnish";
-import { products } from "@/lib/products";
+import { useProducts } from "./CatalogProvider";
 import { useTravel } from "@/lib/useTravel";
-
-const images = products.map((p) => ({
-  src: p.image.replace("/products/", "/products/hero/"),
-  alt: "", // backdrop only; the can itself is the live 3D one on top
-  title: p.name,
-  label: p.tagline,
-}));
 
 const AUTO = 6; // seconds per slide
 const RESUME = 4; // the slider's pause after a manual change
@@ -24,8 +17,19 @@ const RESUME = 4; // the slider's pause after a manual change
 // full-bleed, so the backdrops are soft colour fields made from them.
 // Fonts, sizes and offsets are overridden under .dunc-hero in globals.css.
 export function HeroSlider() {
+  const products = useProducts();
+  const images = useMemo(
+    () =>
+      products.map((p) => ({
+        src: p.heroImage,
+        alt: "", // backdrop only; the can itself is the live 3D one on top
+        title: p.name,
+        label: p.tagline,
+      })),
+    [products],
+  );
   const [index, setIndex] = useState(0);
-  const p = products[index];
+  const p = products[index] ?? products[0];
   // On wide screens the hero's can is the travelling one (TravelCan); this
   // only marks where it rests and which label it should show.
   const travel = useTravel();
@@ -42,6 +46,9 @@ export function HeroSlider() {
     setIndex(i);
     setBar((b) => ({ run: b.run + 1, wait: manual ? AUTO + RESUME : AUTO }));
   }, []);
+
+  // Nothing published yet: no hero.
+  if (!p) return null;
 
   return (
     <section className="dunc-hero intro relative bg-ink" data-nav-tone="light">

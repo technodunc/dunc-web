@@ -196,6 +196,10 @@ details[open] .plus {
 .dunc-nav .fnb_logo {
   font-size: 26px;
   font-weight: 800;
+  align-items: center;
+}
+.dunc-nav .fnb_logo_text {
+  align-items: center;
 }
 .dunc-nav .fnb_link,
 .dunc-nav .fnb_cta {
@@ -606,11 +610,11 @@ html[data-seen] .dunc-loader { display: none; }
   top: clamp(28px, 7svh, 72px);
   left: 50%;
   width: clamp(120px, 16vw, 200px);
-  aspect-ratio: 960 / 450;
+  aspect-ratio: 320 / 108;
   transform: translateX(-50%);
   background: var(--color-cream);
-  -webkit-mask: url(/dunc-logo.webp) center / contain no-repeat;
-  mask: url(/dunc-logo.webp) center / contain no-repeat;
+  -webkit-mask: url(/dunc-logo.svg) center / contain no-repeat;
+  mask: url(/dunc-logo.svg) center / contain no-repeat;
 }
 .dunc-loader_can {
   --h: min(52svh, 460px);

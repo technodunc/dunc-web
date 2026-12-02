@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { site } from "@/lib/site";
+import { getCities } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Order confirmed",
@@ -13,6 +13,7 @@ export default async function SuccessPage({
   searchParams: Promise<{ order?: string }>;
 }) {
   const { order } = await searchParams;
+  const cities = await getCities();
   const ref = order && /^[A-Za-z0-9_]{1,40}$/.test(order) ? order : null;
   return (
     <div className="mx-auto max-w-[760px] px-5 pb-28 pt-36 text-center md:pt-48">
@@ -23,7 +24,7 @@ export default async function SuccessPage({
       </div>
       <h1 className="display mt-6 text-6xl md:text-8xl">Order confirmed.</h1>
       <p className="mt-4 text-lg text-stone">
-        Payment received. We are packing your cans now. We deliver in {site.cities.join(" and ")}.
+        Payment received. We are packing your cans now. We deliver in {cities.map((c) => c.name).join(" and ")}.
       </p>
       {ref && (
         <p className="mt-6 inline-block rounded-full border border-ink/20 px-5 py-2 text-sm">

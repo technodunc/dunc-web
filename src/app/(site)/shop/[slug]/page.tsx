@@ -7,32 +7,34 @@ import { ProductInfo } from "@/components/ProductInfo";
 import FeatureDialog from "@/components/annnimate/feature-dialog";
 import { BuyBox } from "@/components/BuyBox";
 import { ProductCard } from "@/components/ProductCard";
-import { getProduct, products } from "@/lib/products";
-import { site } from "@/lib/site";
+import { getProduct, getProducts, getReviews } from "@/lib/catalog";
+import { asset } from "@/lib/storage";
 
 type Props = { params: Promise<{ slug: string }> };
 
 // Two photos for each flavour's story dialog, in that flavour's colours.
 const storyImages: Record<string, { src: string; alt: string }[]> = {
   "mint-mojito": [
-    { src: "/steps/flavour.webp", alt: "Cut lime, mint leaves and ice" },
-    { src: "/steps/time.webp", alt: "Fine bubbles rising through green" },
+    { src: asset("steps/flavour.webp"), alt: "Cut lime, mint leaves and ice" },
+    { src: asset("steps/time.webp"), alt: "Fine bubbles rising through green" },
   ],
   "passion-fruit": [
-    { src: "/steps/brew.webp", alt: "Amber liquid splashing" },
-    { src: "/products/passion-fruit.webp", alt: "DUNC Passion Fruit can with cut passion fruit" },
+    { src: asset("steps/brew.webp"), alt: "Amber liquid splashing" },
+    { src: asset("steps/seal.webp"), alt: "Top of a sealed DUNC can" },
   ],
   "spiced-jamun": [
-    { src: "/steps/tea.webp", alt: "Jamun and green leaves on a wet surface" },
-    { src: "/steps/seal.webp", alt: "Top of a sealed DUNC can" },
+    { src: asset("steps/tea.webp"), alt: "Jamun and green leaves on a wet surface" },
+    { src: asset("steps/seal.webp"), alt: "Top of a sealed DUNC can" },
   ],
 };
 
-export const dynamicParams = false;
-export const generateStaticParams = () => products.map((p) => ({ slug: p.slug }));
+// Known flavours are built ahead of time; one added later in the admin
+// portal is rendered on its first visit and cached from then on.
+export const generateStaticParams = async () =>
+  (await getProducts()).map((p) => ({ slug: p.slug }));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const p = getProduct((await params).slug);
+  const p = await getProduct((await params).slug);
   if (!p) return {};
   return {
     title: `${p.name} Kombucha`,
@@ -46,8 +48,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function Flavour({ params }: Props) {
-  const p = getProduct((await params).slug);
+  const p = await getProduct((await params).slug);
   if (!p) notFound();
+  const [products, reviews] = await Promise.all([getProducts(), getReviews(p.id)]);
   const { bg, deep, soft } = p.colors;
 
 
@@ -56,7 +59,7 @@ export default async function Flavour({ params }: Props) {
     "@type": "Product",
     name: `DUNC ${p.name} Kombucha`,
     description: p.description,
-    image: `${site.url}${p.image}`,
+    image: p.image,
     brand: { "@type": "Brand", name: "DUNC" },
     category: "Kombucha",
   };
@@ -134,14 +137,14 @@ export default async function Flavour({ params }: Props) {
               { num: "< 4 g", label: "Sugar per can" },
               { num: "Days", label: "Not seconds, to brew" },
             ]}
-            sheetImage={{ src: "/moments/curious-1600.webp", alt: "Tea poured from a patterned teapot into a cup" }}
+            sheetImage={{ src: asset("moments/curious-1600.webp"), alt: "Tea poured from a patterned teapot into a cup" }}
             outro="Different doesn't need an explanation."
           />
         </div>
       </section>
 
       <div className="mt-24 md:mt-32">
-        <Reviews p={p} />
+        <Reviews p={p} reviews={reviews} />
       </div>
 
       <section className="px-4 py-24 md:px-6 md:py-32">

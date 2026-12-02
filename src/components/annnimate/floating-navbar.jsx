@@ -55,6 +55,7 @@ const FloatingNavbar = forwardRef(function FloatingNavbar({
   offset = 12,
   mark = 'K',
   wordmark = 'Merid',
+  logo = null,
   links = DEFAULT_LINKS,
   ctaLabel = 'Contact',
   ctaHref = '#',
@@ -474,7 +475,7 @@ const FloatingNavbar = forwardRef(function FloatingNavbar({
       <nav ref={navRef} className="fnb_nav" data-anm-fnb-nav aria-label="Main">
         <a ref={logoRef} className="fnb_logo" data-anm-fnb-logo href="/" aria-label={wordmark}>
           <span className="fnb_logo_text" data-anm-fnb-logo-text aria-hidden="true">
-            <span className="fnb_logo_mark">{keep}</span>
+            <span className="fnb_logo_mark">{logo || keep}</span>
             {rest ? (
               <span className="fnb_logo_tail">
                 <span ref={tailInnerRef} className="fnb_logo_tail_inner">{rest}</span>

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
+import { asset } from "@/lib/storage";
 
 // Fruit cut-outs around the wordmark. Positions are % of the logo block;
 // `speed` is how far each drifts as the footer scrolls into view.
@@ -14,7 +15,7 @@ const garnish = [
 ];
 
 // The logo file has a transparent background, so it works as a mask as is.
-const MASK = "url(/dunc-logo.webp)";
+const MASK = "url(/dunc-logo.svg)";
 
 /**
  * The big footer wordmark, made to be played with:
@@ -107,7 +108,7 @@ export function FooterLogo() {
           onClick={burst}
           aria-label="DUNC. Click to make the fruit jump."
           title="Go on, give it a tap"
-          className="relative block aspect-[960/450] w-full will-change-transform focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-gold"
+          className="relative block aspect-[320/108] w-full will-change-transform focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-gold"
           style={{ transformStyle: "preserve-3d" }}
         >
           {/* The wordmark in cream */}
@@ -136,7 +137,7 @@ export function FooterLogo() {
           <div data-burst>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={`/garnish/${g.src}.webp`}
+              src={asset(`garnish/${g.src}.webp`)}
               alt=""
               loading="lazy"
               className="bob w-full drop-shadow-[0_18px_22px_rgba(0,0,0,0.45)]"

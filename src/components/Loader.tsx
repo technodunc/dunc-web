@@ -2,7 +2,8 @@
 
 import gsap from "gsap";
 import { useEffect, useRef, useState } from "react";
-import { products } from "@/lib/products";
+import { useProducts } from "./CatalogProvider";
+import type { Product } from "@/lib/products";
 
 // A slim 250 ml can in a 140 x 336 box.
 const BODY =
@@ -23,10 +24,11 @@ const BUBBLES = [
 ];
 
 /** What the first screen needs before it can play without pop-in. */
-function assets() {
-  const urls = ["/dunc-logo.webp"];
+function assets(products: Product[]) {
+  const urls = ["/dunc-logo.svg"];
   for (const p of products) {
-    urls.push(p.image, p.image.replace("/products/", "/products/hero/"));
+    if (p.image) urls.push(p.image);
+    if (p.heroImage) urls.push(p.heroImage);
   }
   const image = (src: string) =>
     new Promise<void>((done) => {
@@ -51,7 +53,10 @@ export function Loader() {
   const level = useRef<SVGGElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const num = useRef<HTMLSpanElement>(null);
-  const { bg, deep } = products[0].colors;
+  const products = useProducts();
+  // Read once when the loader starts; the list does not change mid-load.
+  const toLoad = useRef(products);
+  const { bg, deep } = products[0]?.colors ?? { bg: "#d9a441", deep: "#14110e" };
 
   useEffect(() => {
     const html = document.documentElement;
@@ -72,7 +77,7 @@ export function Loader() {
     }
 
     // Real progress: the share of assets that have arrived.
-    const list = assets();
+    const list = assets(toLoad.current);
     let arrived = 0;
     list.forEach((p) => p.then(() => arrived++));
     const start = performance.now();
@@ -170,7 +175,7 @@ export function Loader() {
               </g>
             </mask>
             <mask id="dl-logo" maskUnits="userSpaceOnUse" x="0" y="0" width="140" height="336" style={{ maskType: "alpha" }}>
-              <image href="/dunc-logo.webp" x="-22" y="117" width="184" height="86" transform="rotate(-90 70 160)" preserveAspectRatio="xMidYMid meet" />
+              <image href="/dunc-logo.svg" x="-4" y="117" width="148" height="86" transform="rotate(-90 70 160)" preserveAspectRatio="xMidYMid meet" />
             </mask>
           </defs>
 
