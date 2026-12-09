@@ -36,15 +36,19 @@ export const adminHref = (base: string, path = "/") =>
  */
 export const requireAdmin = cache(async (): Promise<AdminUser> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect(adminHref(await adminBase(), "/login"));
+  // Checks the signature and expiry of the session token on this server (the
+  // project signs tokens with ES256), so a forged cookie is rejected without
+  // a second network trip. src/proxy.ts has already asked Supabase whether
+  // the session is still live. Do NOT replace this with getSession(): that
+  // trusts the cookie as it is.
+  const { data: verified, error: tokenError } = await supabase.auth.getClaims();
+  const userId = tokenError ? undefined : verified?.claims?.sub;
+  if (!userId) redirect(adminHref(await adminBase(), "/login"));
 
   const { data } = await supabase
     .from("users")
     .select("id, email, first_name, last_name, role")
-    .eq("id", user.id)
+    .eq("id", userId)
     .maybeSingle();
   if (!data || (data.role !== "admin" && data.role !== "superadmin")) notFound();
 

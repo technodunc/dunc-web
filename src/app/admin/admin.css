@@ -241,9 +241,23 @@ textarea.input {
     transform: rotate(360deg);
   }
 }
+/* Placeholder bars shown while a page loads. */
+.skeleton {
+  border-radius: 6px;
+  background: var(--a-raised);
+  animation: admin-pulse 1.4s ease-in-out infinite;
+}
+@keyframes admin-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .spin {
     animation-duration: 2.4s;
+  }
+  .skeleton {
+    animation: none;
   }
   .btn,
   .input {

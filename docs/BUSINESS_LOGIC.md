@@ -289,6 +289,10 @@ The system does these checks one time each day. An admin can also start the chec
 - The website (public) can read only: published products, active packs, approved reviews, delivery PIN prefixes and the available quantity for each flavour.
 - Only database functions change stock quantities. The functions are: `receive_lot`, `receive_return`, `adjust_stock`, `confirm_order`, `cancel_order`.
 
+- The proxy asks Supabase on each request if the session is live.
+- Each page then checks the signature of the session token on the server and reads the role from the database.
+- Do not read the session from the cookie without a signature check.
+
 ---
 
 ## 14. Status of the application
