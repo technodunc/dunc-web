@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./admin.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist" });
@@ -23,7 +24,10 @@ export const viewport: Viewport = {
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
-      <body className="min-h-dvh bg-bg text-fg">{children}</body>
+      <body className="min-h-dvh bg-bg text-fg">
+        {children}
+        <Toaster position="top-right" theme="system" richColors closeButton />
+      </body>
     </html>
   );
 }

@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Empty, PageHeader, inr } from "@/components/admin/ui";
+import { Empty, PageHeader } from "@/components/admin/ui";
 import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
 import { storageUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
@@ -13,20 +13,21 @@ export default async function Products() {
   await requireAdmin();
   const base = await adminBase();
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select("id, slug, name, tagline, image_path, color_bg, price_per_can, stock_qty, low_stock_at, status")
-    .order("sort_order")
-    .order("name");
-  const products = data ?? [];
+  const [{ data, error }, { data: stock }] = await Promise.all([
+    supabase.from("products").select("id, slug, sku, name, tagline, image_path, color_bg, status, sleeve:sleeves(code)").order("sort_order").order("name"),
+    supabase.from("d2c_availability").select("product_id, cans"),
+  ]);
+  const products = (data ?? []).map((p) => ({
+    ...p,
+    sleeve: (p.sleeve as unknown as { code: string } | null)?.code ?? null,
+    cans: stock?.find((s) => s.product_id === p.id)?.cans ?? 0,
+  }));
 
   const stockBadge = (p: (typeof products)[number]) =>
-    p.stock_qty === 0 ? (
+    p.cans === 0 ? (
       <span className="badge badge-danger">Out of stock</span>
-    ) : p.stock_qty <= p.low_stock_at ? (
-      <span className="badge badge-warn">{p.stock_qty.toLocaleString("en-IN")} · low</span>
     ) : (
-      <span className="font-mono text-[13px] tabular-nums">{p.stock_qty.toLocaleString("en-IN")}</span>
+      <span className="font-mono text-[13px] tabular-nums">{p.cans.toLocaleString("en-IN")}</span>
     );
   const statusBadge = (status: string) =>
     status === "published" ? <span className="badge badge-success">Published</span> : <span className="badge">Draft</span>;
@@ -57,7 +58,7 @@ export default async function Products() {
       ) : products.length === 0 ? (
         <Empty
           title="No products yet"
-          body="Add your first product with a photo, a price and a stock count. It appears on the shop once you publish it."
+          body="Add your first product with a photo and its product ID. It appears on the shop once you publish it."
           action={{ href: adminHref(base, "/products/new"), label: "New product" }}
         />
       ) : (
@@ -69,8 +70,9 @@ export default async function Products() {
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-medium">Product</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Price per can</th>
-                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Stock (cans)</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Product ID</th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">Sleeve</th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">Cans to sell</th>
                 </tr>
               </thead>
               <tbody>
@@ -91,7 +93,8 @@ export default async function Products() {
                       </div>
                     </td>
                     <td className="px-4 py-3">{statusBadge(p.status)}</td>
-                    <td className="px-4 py-3 text-right font-mono text-[13px] tabular-nums">{inr(p.price_per_can)}</td>
+                    <td className="px-4 py-3 font-mono text-[13px]">{p.sku}</td>
+                    <td className="px-4 py-3 font-mono text-[13px]">{p.sleeve ?? <span className="font-sans text-muted">Not linked</span>}</td>
                     <td className="px-4 py-3 text-right">{stockBadge(p)}</td>
                   </tr>
                 ))}
@@ -112,16 +115,12 @@ export default async function Products() {
                     {p.name}
                   </Link>
                   <p className="mt-0.5 font-mono text-xs text-muted">
-                    {inr(p.price_per_can)} / can
+                    {p.sku}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1.5">
                   {statusBadge(p.status)}
-                  {p.stock_qty === 0 || p.stock_qty <= p.low_stock_at ? (
-                    stockBadge(p)
-                  ) : (
-                    <span className="text-xs text-muted">{p.stock_qty.toLocaleString("en-IN")} cans</span>
-                  )}
+                  {p.cans === 0 ? stockBadge(p) : <span className="text-xs text-muted">{p.cans.toLocaleString("en-IN")} cans</span>}
                 </div>
               </li>
             ))}

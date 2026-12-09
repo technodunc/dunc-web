@@ -15,6 +15,8 @@ export type FormState = {
   ok?: boolean;
   error?: string;
   fields?: Record<string, string>;
+  /** Where to go after a successful save. */
+  href?: string;
 } | null;
 
 /** Drop the storefront's cached copy of these tags and re-render this page. */
@@ -73,11 +75,20 @@ const productSchema = z.object({
   can_y: whole("Top", 0, 5000),
   can_w: whole("Width", 1, 5000),
   can_h: whole("Height", 1, 5000),
-  price_per_can: whole("Price", 0, 100000),
-  stock_qty: whole("Stock", 0, 1000000),
-  low_stock_at: whole("Low-stock level", 0, 1000000),
   sort_order: whole("Position", 0, 10000),
   status: z.enum(["draft", "published"]),
+  sku: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/, "Use letters, numbers and hyphens, e.g. DUNC-MM-001.")
+    .max(30),
+  sleeve_id: z.uuid().or(z.literal("")),
+  hsn_code: z.string().trim().regex(/^\d{4,8}$/, "An HSN code has 4 to 8 digits."),
+  gst_percent: z.coerce.number({ message: "GST must be a number." }).min(0, "GST cannot be below 0.").max(40, "GST cannot be above 40."),
+  mrp: whole("MRP", 0, 100000),
+  can_ml: whole("Can size", 1, 5000),
+  shelf_life_months: whole("Best before", 1, 36),
 });
 
 export async function saveProduct(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
@@ -97,6 +108,7 @@ export async function saveProduct(id: string | null, _prev: FormState, form: For
     ...v,
     image_path: v.image_path || null,
     hero_image_path: v.hero_image_path || null,
+    sleeve_id: v.sleeve_id || null,
     updated_at: new Date().toISOString(),
   };
 
@@ -106,7 +118,9 @@ export async function saveProduct(id: string | null, _prev: FormState, form: For
     : await supabase.from("products").insert(row);
   if (error) {
     if (error.code === "23505") {
-      return { error: "Some fields need attention.", fields: { slug: "Another product already uses this URL name." } };
+      return error.message.includes("sku")
+        ? { error: "Some fields need attention.", fields: { sku: "Another product already uses this ID." } }
+        : { error: "Some fields need attention.", fields: { slug: "Another product already uses this URL name." } };
     }
     console.error("saveProduct failed:", error.message);
     return { error: "The product could not be saved. Try again." };
@@ -125,21 +139,6 @@ export async function deleteProduct(id: string) {
 }
 
 /** Quick stock change from the product list. */
-export async function setStock(id: string, form: FormData) {
-  await requireAdmin();
-  const qty = whole("Stock", 0, 1000000).safeParse(form.get("stock_qty"));
-  if (!qty.success) return;
-  const supabase = await createClient();
-  await supabase
-    .from("products")
-    .update({ stock_qty: qty.data, updated_at: new Date().toISOString() })
-    .eq("id", id);
-  refresh(TAGS.catalog);
-}
-
-// ---------------------------------------------------------------------------
-// Reviews
-// ---------------------------------------------------------------------------
 export async function setReviewStatus(id: string, status: "approved" | "rejected" | "pending") {
   await requireAdmin();
   const supabase = await createClient();

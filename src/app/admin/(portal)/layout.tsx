@@ -8,10 +8,10 @@ export default async function PortalLayout({ children }: { children: React.React
   const admin = await requireAdmin();
   const base = await adminBase();
   const supabase = await createClient();
-  const { count } = await supabase
-    .from("reviews")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "pending");
+  const [{ count }, { count: unread }] = await Promise.all([
+    supabase.from("reviews").select("id", { count: "exact", head: true }).eq("status", "pending"),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+  ]);
 
   return (
     <>
@@ -19,6 +19,7 @@ export default async function PortalLayout({ children }: { children: React.React
         base={base}
         superadmin={admin.role === "superadmin"}
         pendingReviews={count ?? 0}
+        unread={unread ?? 0}
         user={{
           name: [admin.firstName, admin.lastName].filter(Boolean).join(" "),
           email: admin.email,

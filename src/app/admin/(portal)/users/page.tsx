@@ -7,29 +7,13 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Users" };
 
-type OrderItem = { name: string; pack: number; qty: number; subscribe?: boolean };
 type Order = {
   id: string;
-  razorpay_order_id: string;
-  email: string;
-  items: OrderItem[];
+  number: string;
+  bill_to: { email?: string; city?: string } | null;
   total: number;
-  city: string;
   created_at: string;
-  paid_at: string | null;
-};
-type Address = {
-  id: string;
-  user_id: string;
-  label: string | null;
-  name: string | null;
-  phone: string | null;
-  line1: string;
-  line2: string | null;
-  city: string;
-  state: string | null;
-  pincode: string;
-  is_default: boolean;
+  order_items: { description: string; cans: number }[];
 };
 
 const ROLE_LABEL = { customer: "Customer", admin: "Admin", superadmin: "Superadmin" } as const;
@@ -61,7 +45,7 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 export default async function UsersPage() {
   const me = await requireSuperadmin();
   const supabase = await createClient();
-  const [{ data: users }, { data: grants }, { data: addresses }, orderResult] = await Promise.all([
+  const [{ data: users }, { data: grants }, orderResult] = await Promise.all([
     supabase
       .from("users")
       .select("id, email, first_name, last_name, phone, role, created_at")
@@ -69,19 +53,14 @@ export default async function UsersPage() {
       .limit(200),
     supabase.from("role_grants").select("email, role, created_at"),
     supabase
-      .from("user_addresses")
-      .select("id, user_id, label, name, phone, line1, line2, city, state, pincode, is_default")
-      .order("is_default", { ascending: false }),
-    supabase
       .from("orders")
-      .select("id, razorpay_order_id, email, items, total, city, created_at, paid_at")
-      .eq("status", "paid")
+      .select("id, number, bill_to, total, created_at, order_items(description, cans)")
+      .in("status", ["confirmed", "dispatched", "delivered"])
       .order("created_at", { ascending: false })
       .limit(1000),
   ]);
-  // False until supabase/migrations/0002_orders.sql has been run.
   const ordersReady = !orderResult.error;
-  const orders = (orderResult.data ?? []) as Order[];
+  const orders = (orderResult.data ?? []) as unknown as Order[];
   const all = (users ?? []) as {
     id: string;
     email: string;
@@ -113,9 +92,8 @@ export default async function UsersPage() {
         <ul>
           {all.map((u) => {
             const name = [u.first_name, u.last_name].filter(Boolean).join(" ") || "No name yet";
-            const mine = orders.filter((o) => o.email === u.email.toLowerCase());
-            const spent = mine.reduce((n, o) => n + o.total, 0);
-            const book = ((addresses ?? []) as Address[]).filter((a) => a.user_id === u.id);
+            const mine = orders.filter((o) => o.bill_to?.email?.toLowerCase() === u.email.toLowerCase());
+            const spent = mine.reduce((n, o) => n + Number(o.total), 0);
             return (
               <li key={u.id} className="border-b border-line last:border-0">
                 <details className="group">
@@ -155,34 +133,9 @@ export default async function UsersPage() {
                     )}
 
                     <div>
-                      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Addresses</h3>
-                      {book.length === 0 ? (
-                        <p className="text-[13px] text-muted">No saved addresses.</p>
-                      ) : (
-                        <ul className="grid gap-2 sm:grid-cols-2">
-                          {book.map((a) => (
-                            <li key={a.id} className="card p-3 text-[13px]">
-                              <p className="font-medium">
-                                {a.label || a.name || "Address"}
-                                {a.is_default && <span className="badge ml-2">Default</span>}
-                              </p>
-                              <p className="mt-1 text-muted">
-                                {[a.line1, a.line2, a.city, a.state].filter(Boolean).join(", ")} {a.pincode}
-                              </p>
-                              {a.phone && <p className="text-muted">{a.phone}</p>}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    <div>
                       <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Order history</h3>
                       {!ordersReady ? (
-                        <p className="text-[13px] text-muted">
-                          Orders are not being saved yet. Run <code className="font-mono">supabase/migrations/0002_orders.sql</code> in the
-                          Supabase SQL editor.
-                        </p>
+                        <p className="text-[13px] text-muted">Orders could not be loaded.</p>
                       ) : mine.length === 0 ? (
                         <p className="text-[13px] text-muted">No orders placed with this email.</p>
                       ) : (
@@ -191,16 +144,13 @@ export default async function UsersPage() {
                             <li key={o.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2.5">
                               <div className="min-w-0 flex-1">
                                 <p className="text-sm">
-                                  {o.items
-                                    .map((i) => `${i.qty} × ${i.name} (${i.pack} cans)`)
-                                    .join(", ")}
+                                  {o.order_items.map((i) => `${i.description} (${i.cans} cans)`).join(", ")}
                                 </p>
                                 <p className="text-xs text-muted">
-                                  {fmtDate(o.paid_at ?? o.created_at)} · {o.city} ·{" "}
-                                  <span className="font-mono">{o.razorpay_order_id}</span>
+                                  {fmtDate(o.created_at)} · {o.bill_to?.city} · <span className="font-mono">{o.number}</span>
                                 </p>
                               </div>
-                              <span className="font-mono text-sm">{inr(o.total)}</span>
+                              <span className="font-mono text-sm">{inr(Number(o.total))}</span>
                             </li>
                           ))}
                         </ul>

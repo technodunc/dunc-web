@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { ProductForm } from "@/components/admin/ProductForm";
+import { ProductForm, type ProductFacts } from "@/components/admin/ProductForm";
 import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
 import { PRODUCT_COLUMNS, type ProductRow } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
@@ -13,9 +13,20 @@ export default async function EditProduct({ params }: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
 
   const supabase = await createClient();
-  const { data } = await supabase.from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle();
+  const [{ data }, { data: facts }, { data: sleeves }] = await Promise.all([
+    supabase.from("products").select(PRODUCT_COLUMNS).eq("id", id).maybeSingle(),
+    supabase.from("products").select("sku, sleeve_id, hsn_code, gst_percent, mrp, can_ml, shelf_life_months").eq("id", id).maybeSingle(),
+    supabase.from("sleeves").select("id, code").order("code"),
+  ]);
   if (!data) notFound();
 
   const base = await adminBase();
-  return <ProductForm product={data as ProductRow} backHref={adminHref(base, "/products")} />;
+  return (
+    <ProductForm
+      product={data as ProductRow}
+      facts={facts ? ({ ...facts, gst_percent: Number(facts.gst_percent) } as ProductFacts) : null}
+      sleeves={sleeves ?? []}
+      backHref={adminHref(base, "/products")}
+    />
+  );
 }

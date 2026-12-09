@@ -1,3 +1,4 @@
+import { Toaster } from "sonner";
 import type { Metadata } from "next";
 import { Bebas_Neue, DM_Sans, Fraunces } from "next/font/google";
 import "./globals.css";
@@ -64,6 +65,7 @@ export default async function SiteLayout({
           <Loader />
           <Nav />
           <main>{children}</main>
+          <Toaster position="top-center" richColors closeButton />
           <Footer />
           <CartDrawer />
           <ScrollFX />

@@ -1,5 +1,6 @@
 -- DUNC seed data: the content the site showed before it had a database.
--- Run once in the Supabase SQL editor, after 0001_catalog.sql.
+-- For a NEW database only. Run once in the Supabase SQL editor, after every
+-- file in supabase/migrations (0001 to 0006).
 -- Safe to re-run: existing rows are left alone.
 
 -- The one superadmin. Applied the first time this Google account signs in.
@@ -10,7 +11,7 @@ on conflict (email) do nothing;
 insert into public.products
   (slug, name, tagline, description, tags, profile, serve, syrup,
    image_path, hero_image_path, color_bg, color_deep, color_soft,
-   can_x, can_y, can_w, can_h, price_per_can, stock_qty, status, sort_order)
+   can_x, can_y, can_w, can_h, sku, status, sort_order)
 values
   ('mint-mojito', 'Mint Mojito', 'Fresh. Bright. Cooling.',
    'Crisp organic tea with peppermint and basil, a soft citrus edge and a whisper of warm spice.',
@@ -19,7 +20,7 @@ values
    'Best at 4–6°C. Drink it from the can, or pour over crushed ice with a mint sprig and a lime wheel.',
    'Mint Mojito Syrup',
    'products/mint-mojito.webp', 'products/hero/mint-mojito.webp',
-   '#b9d532', '#17401a', '#e9f2c0', 120, 250, 331, 800, 150, 240, 'published', 1),
+   '#b9d532', '#17401a', '#e9f2c0', 120, 250, 331, 800, 'DUNC-001', 'published', 1),
   ('passion-fruit', 'Passion Fruit', 'Tropical. Vibrant. Alive.',
    'Passion fruit tang over floral herbs and warm baking spices. It finishes dry, lively and lightly sparkling.',
    array['Passion fruit', 'Chamomile', 'Cardamom', 'Warm baking spices'],
@@ -27,7 +28,7 @@ values
    'Best at 4–6°C. Chill it and pour into a highball over ice. A basil leaf or a vanilla pod works well.',
    'Passion Fruit Syrup',
    'products/passion-fruit.webp', 'products/hero/passion-fruit.webp',
-   '#f28a1e', '#6e1717', '#fde0bd', 110, 250, 346, 830, 150, 240, 'published', 2),
+   '#f28a1e', '#6e1717', '#fde0bd', 110, 250, 346, 830, 'DUNC-002', 'published', 2),
   ('spiced-jamun', 'Spiced Jamun', 'Deep. Fruity. Distinctly Indian.',
    'Ripe jamun with clove, cinnamon and cardamom over a slow-brewed tea base. Bold, dry and Indian in character.',
    array['Jamun', 'Clove', 'Cinnamon', 'Black cardamom'],
@@ -35,21 +36,35 @@ values
    'Best at 4–8°C. Pour into a stemmed glass. Good with rich, fried and festive food.',
    'Spiced Jamun Syrup',
    'products/spiced-jamun.webp', 'products/hero/spiced-jamun.webp',
-   '#b07ad6', '#3a1157', '#ead9f5', 95, 258, 325, 812, 150, 240, 'published', 3)
+   '#b07ad6', '#3a1157', '#ead9f5', 95, 258, 325, 812, 'DUNC-003', 'published', 3)
 on conflict (slug) do nothing;
 
-insert into public.delivery_cities (name, state, pin_prefix, sort_order)
-values
-  ('Bengaluru', 'Karnataka', '56', 1),
-  ('Jalandhar', 'Punjab', '144', 2)
-on conflict (name) do nothing;
+-- Packs of 6 and 12 cans at MRP, for any flavour that has no pack yet.
+-- Stock starts at zero: enter the cans on hand as a lot in the admin portal.
+-- The Bengaluru warehouse is created by 0005_operations.sql.
+do $$
+declare
+  p record;
+  n integer;
+  new_pack uuid;
+begin
+  for p in select id, mrp from public.products pr
+           where not exists (select 1 from public.d2c_packs k where k.product_id = pr.id) loop
+    foreach n in array array[6, 12] loop
+      insert into public.d2c_packs (product_id, label, price, sort_order)
+      values (p.id, 'Pack of ' || n, p.mrp * n, n)
+      returning id into new_pack;
+      insert into public.d2c_pack_items (pack_id, product_id, cans) values (new_pack, p.id, n);
+    end loop;
+  end loop;
+end $$;
 
 insert into public.faqs (question, answer, sort_order)
 select v.question, v.answer, v.sort_order
 from (values
   ('What is DUNC?', 'A modern, non-alcoholic sparkling kombucha. Real brewed tea, a live kombucha culture, botanicals and fruit, in a 250 ml can.', 1),
   ('How much sugar is in a can?', 'Less than 4 g per 250 ml serve. Nothing artificial goes in.', 2),
-  ('Where do you deliver?', 'We take orders in Bengaluru and Jalandhar right now. More cities follow when the online store opens.', 3),
+  ('Where do you deliver?', 'We deliver in Bengaluru right now. More cities follow when the online store opens.', 3),
   ('How do I order?', 'Add cans to your cart, enter your delivery address at checkout and pay online by UPI, card or netbanking.', 4),
   ('How should I serve it?', 'Cold. Chill the can to 4–6°C and drink it straight, or pour it over ice.', 5),
   ('Is DUNC a health drink?', 'No. DUNC makes no medical, therapeutic or curative claims. It is a drink we brew for flavour.', 6)

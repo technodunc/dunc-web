@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ShopBrowser } from "@/components/ShopBrowser";
 import { getCities, getProducts } from "@/lib/catalog";
-import { PACKS, SUBSCRIBE_DISCOUNT } from "@/lib/products";
+import { FREE_SHIPPING_AT, PACKS, inr } from "@/lib/products";
 
 export const metadata: Metadata = {
   title: "Shop",
@@ -14,7 +14,7 @@ const facts = [
   ["250 ml", "per can"],
   ["< 4 g", "sugar per can"],
   [`${PACKS.join(" / ")}`, "cans per pack"],
-  [`${SUBSCRIBE_DISCOUNT * 100}%`, "off when you subscribe"],
+  [inr(FREE_SHIPPING_AT), "and above ships free"],
 ];
 
 export default async function Shop() {
