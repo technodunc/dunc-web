@@ -21,7 +21,28 @@ const TYPES: Record<string, string> = { "image/webp": "webp", "image/png": "png"
 type Errors = Record<string, string>;
 
 /** Create or edit a product. Everything here is what the shop shows. */
-export function ProductForm({ product, backHref }: { product: ProductRow | null; backHref: string }) {
+export type ProductFacts = {
+  sku: string;
+  sleeve_id: string | null;
+  hsn_code: string;
+  gst_percent: number;
+  mrp: number;
+  can_ml: number;
+  shelf_life_months: number;
+};
+
+export function ProductForm({
+  product,
+  facts,
+  sleeves,
+  backHref,
+}: {
+  product: ProductRow | null;
+  /** SKU, sleeve, tax and shelf life: used by inventory and invoices, not shown on the shop. */
+  facts: ProductFacts | null;
+  sleeves: { id: string; code: string }[];
+  backHref: string;
+}) {
   const [state, action, saving] = useActionState<FormState, FormData>(
     saveProduct.bind(null, product?.id ?? null),
     null,
@@ -245,6 +266,41 @@ export function ProductForm({ product, backHref }: { product: ProductRow | null;
 
         {/* Right column: selling details and a preview */}
         <div className="min-w-0 space-y-6">
+          <Section title="Identity, sleeve and tax">
+            <Field label="Product ID (SKU)" name="sku" errors={errors} hint="e.g. DUNC-MM-001. Printed on invoices.">
+              {(p) => <input {...p} className="input font-mono uppercase" defaultValue={facts?.sku ?? ""} maxLength={30} placeholder="DUNC-MM-001" />}
+            </Field>
+            <Field label="Sleeve" name="sleeve_id" errors={errors} hint="One sleeve is taken from stock for every can received.">
+              {(p) => (
+                <select {...p} className="input" defaultValue={facts?.sleeve_id ?? ""}>
+                  <option value="">No sleeve linked</option>
+                  {sleeves.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="HSN code" name="hsn_code" errors={errors}>
+                {(p) => <input {...p} className="input font-mono" inputMode="numeric" defaultValue={facts?.hsn_code ?? "22060000"} />}
+              </Field>
+              <Field label="GST %" name="gst_percent" errors={errors}>
+                {(p) => <input {...p} className="input font-mono" inputMode="decimal" defaultValue={facts?.gst_percent ?? 18} />}
+              </Field>
+              <Field label="MRP per can (₹)" name="mrp" errors={errors}>
+                {(p) => <input {...p} className="input font-mono" inputMode="numeric" defaultValue={facts?.mrp ?? 150} />}
+              </Field>
+              <Field label="Can size (ml)" name="can_ml" errors={errors}>
+                {(p) => <input {...p} className="input font-mono" inputMode="numeric" defaultValue={facts?.can_ml ?? 250} />}
+              </Field>
+            </div>
+            <Field label="Best before (months)" name="shelf_life_months" errors={errors} hint="Counted from the manufacturing date of each lot.">
+              {(p) => <input {...p} className="input font-mono" inputMode="numeric" defaultValue={facts?.shelf_life_months ?? 6} />}
+            </Field>
+          </Section>
+
           <Section title="Selling">
             <Field label="Status" name="status" errors={errors} hint="Drafts are hidden from the shop.">
               {(p) => (
@@ -254,21 +310,9 @@ export function ProductForm({ product, backHref }: { product: ProductRow | null;
                 </select>
               )}
             </Field>
-            <Field label="Price per can (₹)" name="price_per_can" errors={errors} hint="Pack prices are worked out from this.">
-              {(p) => (
-                <input {...p} className="input font-mono" type="number" inputMode="numeric" min={0} defaultValue={product?.price_per_can ?? 150} />
-              )}
-            </Field>
-            <Field label="Stock (cans)" name="stock_qty" errors={errors} hint="Goes down as orders are paid. Under 6 shows as sold out.">
-              {(p) => (
-                <input {...p} className="input font-mono" type="number" inputMode="numeric" min={0} defaultValue={product?.stock_qty ?? 0} />
-              )}
-            </Field>
-            <Field label="Low-stock level (cans)" name="low_stock_at" errors={errors} hint="You are warned at or below this.">
-              {(p) => (
-                <input {...p} className="input font-mono" type="number" inputMode="numeric" min={0} defaultValue={product?.low_stock_at ?? 48} />
-              )}
-            </Field>
+            <p className="rounded-md border border-line bg-raised px-3 py-2 text-[13px] text-muted">
+              Prices are set per pack under D2C listing. Stock comes from the lots you receive under Inventory.
+            </p>
             <Field label="Position in shop" name="sort_order" errors={errors} hint="Lower numbers come first.">
               {(p) => (
                 <input {...p} className="input font-mono" type="number" inputMode="numeric" min={0} defaultValue={product?.sort_order ?? 0} />

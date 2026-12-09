@@ -90,7 +90,7 @@ export function CartDrawer() {
                   <p className="font-bold">{p.name}</p>
                   <p className="text-sm text-stone">
                     {i.pack} cans ·{" "}
-                    {i.subscribe ? "Delivery every 4 weeks" : "One-time"}
+                    {p.packs.find((k) => k.cans === i.pack)?.label ?? `${i.pack} cans`}
                   </p>
                   <div className="mt-3 flex items-center justify-between">
                     <div className="flex items-center rounded-full border border-ink/20">
@@ -113,7 +113,7 @@ export function CartDrawer() {
                       </button>
                     </div>
                     <p className="font-bold">
-                      {inr(i.qty * packPrice(p.price, i.pack, i.subscribe))}
+                      {inr(i.qty * packPrice(p, i.pack))}
                     </p>
                   </div>
                 </div>

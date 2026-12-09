@@ -20,14 +20,19 @@ export type Product = {
   profile: string[];
   /** Soft colour backdrop for the home hero. */
   heroImage: string;
-  /** INR per can. Set in the admin portal. */
+  /** Packs on sale, smallest first. Set in the admin portal under D2C listing. */
+  packs: PackOption[];
+  /** Lowest price per can across the packs, INR, GST included. */
   price: number;
-  /** Cans in stock. Set in the admin portal. */
+  /** Cans that can be sold today: received, not returned stock, far enough from expiry. */
   stock: number;
 };
 
-/** Not enough cans left for even the smallest pack. */
-export const soldOut = (p: Pick<Product, "stock">) => p.stock < PACKS[0];
+/** One pack of a single flavour. The price is for the whole pack, GST included. */
+export type PackOption = { id: string; cans: number; label: string; price: number };
+
+/** No pack on sale, or not enough cans left for even the smallest one. */
+export const soldOut = (p: Pick<Product, "stock" | "packs">) => p.packs.length === 0 || p.stock < p.packs[0].cans;
 
 export const ingredients = (p: Product) =>
   [
@@ -107,15 +112,15 @@ export const NUTRITION = {
 
 // ---------------------------------------------------------------------------
 // PLACEHOLDER COMMERCE VALUES. Replace these before launch.
-// The price per can is per product and comes from the database.
+// Pack sizes and prices are per product and come from the database (d2c_packs);
+// PACKS is only the usual set, used in general copy.
 // ---------------------------------------------------------------------------
-export const PACKS = [6, 12, 24] as const;
+export const PACKS = [6, 12] as const;
 export type Pack = (typeof PACKS)[number];
-export const SUBSCRIBE_DISCOUNT = 0.15; // placeholder
 export const FREE_SHIPPING_AT = 1500; // INR, placeholder
 
-/** Price of one pack, from the product's price per can. */
-export const packPrice = (pricePerCan: number, pack: number, subscribe = false) =>
-  Math.round(pack * pricePerCan * (subscribe ? 1 - SUBSCRIBE_DISCOUNT : 1));
+/** Price of one pack of `cans` cans; 0 when the product has no such pack. */
+export const packPrice = (p: Pick<Product, "packs"> | undefined, cans: number) =>
+  p?.packs.find((x) => x.cans === cans)?.price ?? 0;
 
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;

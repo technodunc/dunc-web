@@ -1,7 +1,7 @@
 // The DUNC wordmark, drawn inline so it takes the colour of the text around
 // it (works on light and dark) and needs no network request.
 // Source artwork: public/dunc-logo.svg.
-const PATHS = [
+export const DUNC_LOGO_PATHS = [
   "M102.77,38.56v35.57c-7.06-4.24-14.12-6.78-22.18-6.78-22.04,0-39.49,17.8-39.49,39.42s17.26,39.43,39.3,39.43,39.31-17.8,39.31-39.43V38.56h-16.94ZM80.46,128.82c-12.29,0-22.47-9.75-22.47-22.05s10.17-22.05,22.47-22.05,22.05,9.75,22.05,22.05-9.75,22.05-22.05,22.05Z",
   "M322.83,67.35c18.65,0,33.92,12.71,38.15,29.67h-18.23c-3.39-7.21-11.02-12.29-19.93-12.29-12.29,0-22.05,9.75-22.05,22.05s9.75,22.05,22.05,22.05c8.9,0,16.53-5.09,19.93-12.3h18.23c-4.24,16.95-19.5,29.67-38.15,29.67-21.62,0-39.43-17.8-39.43-39.43s17.81-39.42,39.43-39.42Z",
   "M224.31,146.2v-44.51c0-8.48,7.21-15.69,15.69-15.69h0c8.9,0,16.11,7.21,16.11,15.69v44.51h17.38v-44.09c0-18.23-14.84-33.49-33.49-33.49h0c-18.23,0-33.49,15.26-33.49,33.49v44.09h17.8Z",
@@ -21,7 +21,7 @@ export function DuncLogo({ className, title = "DUNC" }: { className?: string; ti
       aria-label={title ?? undefined}
       aria-hidden={title ? undefined : true}
     >
-      {PATHS.map((d) => (
+      {DUNC_LOGO_PATHS.map((d) => (
         <path key={d} d={d} />
       ))}
     </svg>

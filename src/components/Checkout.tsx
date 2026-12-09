@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { keyOf, useCart } from "./Cart";
 import { useCities, useGetProduct } from "./CatalogProvider";
 import { shippingSchema, totals, type Shipping } from "@/lib/checkout";
@@ -54,7 +55,39 @@ export function Checkout() {
   const [v, setV] = useState(EMPTY);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNoticeText] = useState<string | null>(null);
+  // Problems show beside the Pay button and as a toast, so they are seen wherever the page is scrolled.
+  const setNotice = (message: string | null) => {
+    setNoticeText(message);
+    if (message) toast.error(message);
+  };
+  const [coupon, setCoupon] = useState<{ code: string; percent: number } | null>(null);
+  const [code, setCode] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  const applyCoupon = async () => {
+    if (!code.trim()) return;
+    setChecking(true);
+    try {
+      const res = await fetch("/api/checkout/coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code }),
+      });
+      const body = await res.json();
+      if (res.ok) {
+        setCoupon({ code: body.code, percent: body.percent });
+        setCode("");
+        toast.success(`${body.code} applied: ${body.percent}% off your cans.`);
+      } else {
+        toast.error(body.message ?? "That code could not be checked. Try again.");
+      }
+    } catch {
+      toast.error("That code could not be checked. Try again.");
+    } finally {
+      setChecking(false);
+    }
+  };
   const [ready, setReady] = useState(false);
   const form = useRef<HTMLFormElement>(null);
 
@@ -65,7 +98,7 @@ export function Checkout() {
     return () => clearTimeout(t);
   }, []);
 
-  const t = totals(items, (slug) => getProduct(slug)?.price ?? 0);
+  const t = totals(items, getProduct, coupon?.percent ?? 0);
   const count = items.reduce((n, i) => n + i.qty, 0);
   const set = (k: Field) => (e: { target: { value: string } }) =>
     setV((cur) => ({ ...cur, [k]: e.target.value }));
@@ -92,13 +125,16 @@ export function Checkout() {
       const res = await fetch("/api/checkout/order", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items, shipping: parsed.data }),
+        body: JSON.stringify({ items, shipping: parsed.data, coupon: coupon?.code }),
       });
       const order = await res.json();
       if (!res.ok) {
+        if (order.error === "coupon") setCoupon(null);
         setNotice(
           order.error === "not_configured"
             ? "Online payment is not switched on yet. The Razorpay keys still need to be added to this site."
+            : order.error === "coupon"
+              ? `${order.message ?? "That coupon can no longer be used."} It has been removed; check the total and pay again.`
             : order.error === "out_of_stock"
               ? `We do not have that many cans of ${order.name} left. Reduce the quantity and try again.`
               : "We could not start the payment. Check your details and try again.",
@@ -130,7 +166,6 @@ export function Checkout() {
             body: JSON.stringify({
               orderId: order.orderId,
               token: order.token,
-              stock: order.stock,
               razorpay_payment_id: r.razorpay_payment_id,
               razorpay_signature: r.razorpay_signature,
             }),
@@ -300,7 +335,7 @@ export function Checkout() {
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{p.name}</p>
                     <p className="text-sm text-stone">
-                      {i.pack} cans · {i.subscribe ? "Every 4 weeks" : "One-time"}
+                      {getProduct(i.slug)?.packs.find((k) => k.cans === i.pack)?.label ?? `${i.pack} cans`}
                     </p>
                     <div className="mt-2 flex items-center justify-between">
                       <div className="flex items-center rounded-full border border-ink/20">
@@ -312,25 +347,72 @@ export function Checkout() {
                           +
                         </button>
                       </div>
-                      <p className="font-bold tabular-nums">{inr(i.qty * packPrice(p.price, i.pack, i.subscribe))}</p>
+                      <p className="font-bold tabular-nums">{inr(i.qty * packPrice(p, i.pack))}</p>
                     </div>
                   </div>
                 </li>
               );
             })}
           </ul>
+          <div className="border-t border-ink/10 py-4">
+            {coupon ? (
+              <p className="flex items-center justify-between gap-3 text-sm">
+                <span>
+                  Coupon <span className="font-bold">{coupon.code}</span> · {coupon.percent}% off
+                </span>
+                <button type="button" onClick={() => setCoupon(null)} className="font-semibold underline">
+                  Remove
+                </button>
+              </p>
+            ) : (
+              <div className="flex gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="sr-only">Coupon code</span>
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        applyCoupon();
+                      }
+                    }}
+                    placeholder="Coupon code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                    maxLength={20}
+                    className="h-11 w-full rounded-full border border-ink/20 bg-paper px-4 text-sm uppercase outline-none placeholder:normal-case placeholder:text-stone focus:border-ink"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={applyCoupon}
+                  disabled={checking || !code.trim()}
+                  className="h-11 rounded-full border border-ink px-5 text-sm font-bold disabled:opacity-40"
+                >
+                  {checking ? "Checking" : "Apply"}
+                </button>
+              </div>
+            )}
+          </div>
           <dl className="space-y-2 border-t border-ink/10 pt-4 text-sm">
             <div className="flex justify-between">
               <dt>Subtotal</dt>
               <dd className="tabular-nums">{inr(t.subtotal)}</dd>
             </div>
+            {t.discount > 0 && (
+              <div className="flex justify-between">
+                <dt>Coupon {coupon?.code}</dt>
+                <dd className="tabular-nums">−{inr(t.discount)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt>Delivery</dt>
               <dd className="tabular-nums">{t.delivery ? inr(t.delivery) : "Free"}</dd>
             </div>
             {t.delivery > 0 && (
               <p className="text-stone">
-                Add {inr(FREE_SHIPPING_AT - t.subtotal)} more for free delivery.
+                Add {inr(FREE_SHIPPING_AT - (t.subtotal - t.discount))} more for free delivery.
               </p>
             )}
           </dl>

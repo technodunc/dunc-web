@@ -4,9 +4,7 @@ import { getCities, getProducts } from "./catalog";
 import {
   ingredients,
   PACKS,
-  packPrice,
   inr,
-  SUBSCRIBE_DISCOUNT,
   type Product,
 } from "./products";
 import { faqs, site, steps } from "./site";
@@ -18,7 +16,7 @@ ${p.tagline} ${p.description}
 
 - Format: 250 ml can
 - Notes: ${p.tags.join(", ")}
-- Price: ${PACKS.map((n) => `${n} cans ${inr(packPrice(p.price, n))}`).join(", ")}
+- Price: ${p.packs.map((k) => `${k.cans} cans ${inr(k.price)}`).join(", ") || "not on sale"}
 - Serve: ${p.serve}
 - Page: ${site.url}/shop/${p.slug}`;
 };
@@ -31,7 +29,7 @@ export async function markdownFor(path: string): Promise<string | null> {
 
 Order online at ${site.url}/shop. Add cans to the cart, then pay at ${site.url}/checkout. Delivery in ${cities.map((c) => c.name).join(" and ")}.
 
-Packs of ${PACKS.join(", ")} cans. Subscribe and save ${SUBSCRIBE_DISCOUNT * 100}%.`;
+Packs of ${PACKS.join(" and ")} cans.`;
 
   if (clean === "" || clean === "index") {
     return `# DUNC — Sparkling Kombucha

@@ -7,8 +7,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const bodySchema = z.object({
   orderId: z.string().min(1).max(64),
   token: z.string().regex(/^[0-9a-f]{64}$/),
-  // "slug:cans,slug:cans", exactly as the order route issued it.
-  stock: z.string().regex(/^[a-z0-9-]+:\d{1,4}(,[a-z0-9-]+:\d{1,4})*$/).max(2000),
   razorpay_payment_id: z.string().min(1).max(64),
   razorpay_signature: z.string().regex(/^[0-9a-f]{64}$/),
 });
@@ -22,8 +20,9 @@ const same = (a: string, b: string) => {
 /**
  * Step 3 of a Razorpay payment: confirm the payment is genuine.
  * Razorpay signs "<order id>|<payment id>" with the key secret; the same
- * signature is rebuilt here and compared. Once it matches, the cans are
- * taken out of stock (once per payment, however often this is called).
+ * signature is rebuilt here and compared. Once it matches, the payment is
+ * recorded (once per payment, however often this is called) and the order is
+ * confirmed, which takes its cans out of stock, earliest expiry first.
  */
 export async function POST(req: Request) {
   const secret = process.env.RAZORPAY_KEY_SECRET;
@@ -37,10 +36,10 @@ export async function POST(req: Request) {
   }
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return Response.json({ error: "invalid" }, { status: 400 });
-  const { orderId, token, stock, razorpay_payment_id, razorpay_signature } = parsed.data;
+  const { orderId, token, razorpay_payment_id, razorpay_signature } = parsed.data;
 
-  // The order id and its stock list must be the ones this server issued.
-  const issued = createHmac("sha256", secret).update(`order:${orderId}:${stock}`).digest("hex");
+  // The order id must be one this server issued.
+  const issued = createHmac("sha256", secret).update(`order:${orderId}`).digest("hex");
   if (!same(issued, token)) return Response.json({ error: "invalid" }, { status: 400 });
 
   const expected = createHmac("sha256", secret)
@@ -50,35 +49,61 @@ export async function POST(req: Request) {
     return Response.json({ error: "signature" }, { status: 400 });
   }
 
-  // The payment is genuine. A stock problem from here on must not fail the
-  // customer's confirmation, so it is logged instead.
+  // The payment is genuine. A bookkeeping problem from here on must not fail
+  // the customer's confirmation, so it is logged and raised as an alert.
   const admin = createAdminClient();
   if (!admin) {
-    console.warn("SUPABASE_SECRET_KEY is not set: stock was not reduced for", razorpay_payment_id);
-  } else {
-    const items = stock.split(",").map((line) => {
-      const [slug, n] = line.split(":");
-      return { slug, cans: Number(n) };
-    });
-    const { error } = await admin.rpc("decrement_stock", {
-      p_payment_id: razorpay_payment_id,
-      p_items: items,
-    });
-    if (error) console.error("decrement_stock failed:", error.message);
-    else revalidateTag(TAGS.catalog, { expire: 0 });
-
-    // Mark the order paid, once. The order id was issued by this server.
-    const paid = await admin
-      .from("orders")
-      .update({
-        status: "paid",
-        razorpay_payment_id,
-        paid_at: new Date().toISOString(),
-      })
-      .eq("razorpay_order_id", orderId)
-      .eq("status", "pending");
-    if (paid.error) console.error("orders update failed:", paid.error.message);
+    console.warn("SUPABASE_SECRET_KEY is not set: the payment was not recorded for", razorpay_payment_id);
+    return Response.json({ ok: true, orderId, paymentId: razorpay_payment_id });
   }
+  const alert = async (title: string, body: string, link: string) => {
+    const { error } = await admin.from("notifications").insert({
+      kind: "payment_problem",
+      severity: "danger",
+      title,
+      body,
+      link,
+      dedupe_key: `payment_problem:${razorpay_payment_id}`,
+    });
+    if (error && error.code !== "23505") console.error("payment alert failed:", error.message);
+  };
+
+  const { data: order, error: orderError } = await admin
+    .from("orders")
+    .select("id, number, total, status")
+    .eq("razorpay_order_id", orderId)
+    .maybeSingle();
+  if (orderError || !order) {
+    console.error("verify: order not found for", orderId, orderError?.message ?? "");
+    await alert("A payment arrived for an order that is not saved", `Razorpay order ${orderId}, payment ${razorpay_payment_id}. Find it in the Razorpay dashboard.`, "/sales");
+    return Response.json({ ok: true, orderId, paymentId: razorpay_payment_id });
+  }
+
+  const paid = await admin.from("payments").insert({
+    order_id: order.id,
+    method: "razorpay",
+    amount: order.total,
+    razorpay_payment_id,
+  });
+  // 23505: this payment is already recorded, so the rest has been done too.
+  if (paid.error && paid.error.code !== "23505") console.error("verify: payment insert failed:", paid.error.message);
+  if (!paid.error) {
+    const marked = await admin.from("orders").update({ payment_status: "paid" }).eq("id", order.id);
+    if (marked.error) console.error("verify: order update failed:", marked.error.message);
+  }
+
+  if (order.status === "pending") {
+    const confirmed = await admin.rpc("confirm_order", { p_order: order.id });
+    if (confirmed.error) {
+      console.error("verify: confirm_order failed:", confirmed.error.message);
+      await alert(
+        `Paid order ${order.number} could not be confirmed`,
+        `The payment is recorded but stock was not taken: ${confirmed.error.message.replace(/^[A-Z_]+:\s*/, "")} Open the order, sort out the stock, then confirm it.`,
+        "/sales",
+      );
+    }
+  }
+  revalidateTag(TAGS.catalog, { expire: 0 });
 
   return Response.json({ ok: true, orderId, paymentId: razorpay_payment_id });
 }

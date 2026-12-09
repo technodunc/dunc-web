@@ -61,9 +61,8 @@ export function WebMCP() {
               description: p.description,
               notes: p.tags,
               url: `${site.url}/shop/${p.slug}`,
-              prices: PACKS.map((n) => ({ cans: n, price: inr(packPrice(p.price, n)) })),
+              prices: p.packs.map((k) => ({ cans: k.cans, label: k.label, price: inr(k.price) })),
             })),
-            packs: [...PACKS],
             delivery_cities: cities.map((c) => c.name),
           }),
       },
@@ -92,21 +91,15 @@ export function WebMCP() {
             slug: { type: "string", enum: slugs },
             pack: { type: "number", enum: [...PACKS] },
             quantity: { type: "number", minimum: 1, maximum: 20 },
-            subscribe: {
-              type: "boolean",
-              description: "Deliver every 4 weeks at a discount",
-            },
           },
           required: ["slug"],
         },
-        execute: ({ slug, pack, quantity, subscribe }) => {
+        execute: ({ slug, pack, quantity }) => {
           const p = getProduct(String(slug));
-          const size = PACKS.includes(Number(pack) as (typeof PACKS)[number])
-            ? Number(pack)
-            : PACKS[0];
+          const size = p?.packs.some((k) => k.cans === Number(pack)) ? Number(pack) : (p?.packs[0]?.cans ?? PACKS[0]);
           const qty = Math.min(20, Math.max(1, Math.floor(Number(quantity) || 1)));
           if (!p) return text({ error: "Unknown flavour", valid: slugs });
-          ref.current.add({ slug: p.slug, pack: size, subscribe: !!subscribe }, qty);
+          ref.current.add({ slug: p.slug, pack: size }, qty);
           return text({ added: `${qty} × ${p.name}, ${size} cans` });
         },
       },
@@ -120,8 +113,7 @@ export function WebMCP() {
             flavour: getProduct(i.slug)?.name,
             pack: i.pack,
             quantity: i.qty,
-            subscribe: i.subscribe,
-            line_total: inr(i.qty * packPrice(getProduct(i.slug)?.price ?? 0, i.pack, i.subscribe)),
+            line_total: inr(i.qty * packPrice(getProduct(i.slug), i.pack)),
           }));
           return text({
             items: lines,
