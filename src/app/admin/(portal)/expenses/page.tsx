@@ -101,7 +101,7 @@ export default async function Expenses({
           <Tags size={16} aria-hidden />
           Categories
         </Link>
-        <Link href={adminHref(base, "/expenses/vendors")} className="btn">
+        <Link href={adminHref(base, "/purchases/vendors")} className="btn">
           <Store size={16} aria-hidden />
           Vendors
         </Link>

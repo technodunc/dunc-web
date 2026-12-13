@@ -10,23 +10,23 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Settings" };
 
 const COMPANY: FieldDef[] = [
-  { name: "legal_name", label: "Legal name", span: 6, hint: "As registered for GST." },
-  { name: "gstin", label: "GSTIN", span: 3, mono: true },
-  { name: "fssai", label: "FSSAI number", span: 3, mono: true },
-  { name: "address", label: "Address", type: "textarea", span: 12 },
-  { name: "state", label: "State", span: 3 },
-  { name: "state_code", label: "GST state code", span: 3, mono: true, hint: "29 for Karnataka." },
-  { name: "phone", label: "Phone", span: 3 },
-  { name: "email", label: "Email", span: 3 },
-  { name: "bank_account_name", label: "Bank account name", span: 6 },
-  { name: "bank_account_no", label: "Account number", span: 6, mono: true },
-  { name: "bank_ifsc", label: "IFSC", span: 3, mono: true },
-  { name: "bank_name", label: "Bank", span: 3 },
-  { name: "bank_branch", label: "Branch address", span: 6 },
-  { name: "terms", label: "Terms printed on invoices", type: "textarea", span: 12, hint: "One term per line." },
+  { name: "legal_name", section: "Registration", sectionHint: "As printed at the top of every invoice.", label: "Legal name", span: 6, hint: "As registered for GST." },
+  { name: "gstin", section: "Registration", label: "GSTIN", span: 3, mono: true },
+  { name: "fssai", section: "Registration", label: "FSSAI number", span: 3, mono: true },
+  { name: "address", section: "Address and contact", label: "Address", type: "textarea", span: 12 },
+  { name: "state", section: "Address and contact", label: "State", span: 3 },
+  { name: "state_code", section: "Address and contact", label: "GST state code", span: 3, mono: true, hint: "29 for Karnataka." },
+  { name: "phone", section: "Address and contact", label: "Phone", span: 3 },
+  { name: "email", section: "Address and contact", label: "Email", span: 3 },
+  { name: "bank_account_name", section: "Bank account", sectionHint: "Printed on invoices, for customers who pay by bank transfer.", label: "Bank account name", span: 6 },
+  { name: "bank_account_no", section: "Bank account", label: "Account number", span: 6, mono: true },
+  { name: "bank_ifsc", section: "Bank account", label: "IFSC", span: 3, mono: true },
+  { name: "bank_name", section: "Bank account", label: "Bank", span: 3 },
+  { name: "bank_branch", section: "Bank account", label: "Branch address", span: 6 },
+  { name: "terms", section: "Invoice terms", label: "Terms printed on invoices", type: "textarea", span: 12, hint: "One term per line." },
 ];
 const THRESHOLDS: FieldDef[] = [
-  { name: "stock_age_days", label: "Alert after days in the warehouse", type: "number", span: 6, hint: "Counted from the day the lot arrived." },
+  { name: "stock_age_days", label: "Alert after days in the warehouse", type: "number", span: 6, hint: "Counted from the day the purchase order was completed." },
   { name: "min_sale_days", label: "Sampling only under days to expiry", type: "number", span: 6, hint: "Stock closer to expiry than this is not sold; it goes to sampling." },
   { name: "recall_months", label: "B2B recall alert after months", type: "number", span: 6, hint: "Counted from the manufacturing date." },
   { name: "low_cans", label: "Low stock level (cans per flavour)", type: "number", span: 6 },
@@ -54,7 +54,7 @@ export default async function Settings() {
           <section className="card p-4 sm:p-5">
             <h2 className="text-sm font-medium">Company</h2>
             <p className="mb-4 mt-0.5 text-[13px] text-muted">Shown at the top and bottom of every tax invoice and quotation.</p>
-            <ActionForm action={saveSettings.bind(null, "company")} fields={COMPANY} values={get("company")} submit="Save company" saved="Company details saved." />
+            <ActionForm action={saveSettings.bind(null, "company")} fields={COMPANY} values={get("company")} submit="Save company" saved="Company details saved." steps="edit" />
           </section>
           <section className="card p-4 sm:p-5">
             <h2 className="text-sm font-medium">Stock rules</h2>

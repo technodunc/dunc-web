@@ -19,7 +19,7 @@ export default async function EditExpense({ params }: { params: Promise<{ id: st
       .eq("id", id)
       .maybeSingle(),
     supabase.from("expense_categories").select("id, name, emoji").order("name"),
-    supabase.from("expense_vendors").select("name").order("name"),
+    supabase.from("vendors").select("name").order("name"),
   ]);
   if (!data) notFound();
   const expense = { ...data, amount: Number(data.amount) } as Expense;
@@ -39,7 +39,7 @@ export default async function EditExpense({ params }: { params: Promise<{ id: st
       backHref={adminHref(base, "/expenses")}
       vendors={(vendors ?? []).map((v) => v.name)}
       categoriesHref={adminHref(base, "/expenses/categories")}
-      vendorsHref={adminHref(base, "/expenses/vendors")}
+      vendorsHref={adminHref(base, "/purchases/vendors")}
       receiptUrl={receiptUrl}
       now={new Date().toISOString()}
     />

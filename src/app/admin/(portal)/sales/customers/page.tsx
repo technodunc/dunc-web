@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Customers" };
 const KIND: Record<string, string> = { b2b: "B2B", d2c: "D2C", sampling: "Sampling" };
 const FIELDS: FieldDef[] = [
   {
-    name: "kind",
+    name: "kind", section: "Customer",
     label: "Type",
     type: "select",
     span: 3,
@@ -20,17 +20,17 @@ const FIELDS: FieldDef[] = [
       { value: "sampling", label: "Sampling (run club, creator)" },
     ],
   },
-  { name: "name", label: "Name", span: 5, hint: "For a business, the name on its GST registration." },
-  { name: "gstin", label: "GSTIN", span: 4, mono: true, hint: "Leave empty if not registered." },
-  { name: "contact_name", label: "Contact person", span: 4 },
-  { name: "phone", label: "Phone", span: 4 },
-  { name: "email", label: "Email", span: 4 },
-  { name: "line1", label: "Billing address line 1", span: 6 },
-  { name: "line2", label: "Billing address line 2", span: 6 },
-  { name: "city", label: "City", span: 4 },
-  { name: "state", label: "State", span: 4, defaultValue: "Karnataka", hint: "Decides CGST + SGST or IGST." },
-  { name: "pincode", label: "PIN code", span: 4, mono: true },
-  { name: "notes", label: "Notes", span: 12 },
+  { name: "name", required: true, section: "Customer", label: "Name", span: 5, hint: "For a business, the name on its GST registration." },
+  { name: "gstin", section: "Customer", label: "GSTIN", span: 4, mono: true, hint: "Leave empty if not registered." },
+  { name: "contact_name", section: "Contact", label: "Contact person", span: 4 },
+  { name: "phone", section: "Contact", label: "Phone", span: 4 },
+  { name: "email", section: "Contact", label: "Email", span: 4 },
+  { name: "line1", section: "Billing address", sectionHint: "Printed on the invoice. The state decides the GST type.", label: "Billing address line 1", span: 6 },
+  { name: "line2", section: "Billing address", label: "Billing address line 2", span: 6 },
+  { name: "city", section: "Billing address", label: "City", span: 4 },
+  { name: "state", section: "Billing address", label: "State", span: 4, defaultValue: "Karnataka", hint: "Decides CGST + SGST or IGST." },
+  { name: "pincode", section: "Billing address", label: "PIN code", span: 4, mono: true },
+  { name: "notes", section: "Billing address", label: "Notes", span: 12 },
 ];
 
 export default async function Customers() {
@@ -57,7 +57,7 @@ export default async function Customers() {
         <>
           <section className="card p-4 sm:p-5">
             <h2 className="mb-3 text-sm font-medium">Add a customer</h2>
-            <MasterForm kind="customers" row={null} fields={FIELDS} noun="customer" />
+            <MasterForm kind="customers" row={null} fields={FIELDS} noun="customer" steps />
           </section>
           <section className="card mt-6">
             <h2 className="border-b border-line px-4 py-3 text-sm font-medium sm:px-5">

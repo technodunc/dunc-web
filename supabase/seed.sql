@@ -8,7 +8,7 @@ insert into public.role_grants (email, role)
 values ('technodunc@gmail.com', 'superadmin')
 on conflict (email) do nothing;
 
-insert into public.products
+insert into public.items
   (slug, name, tagline, description, tags, profile, serve, syrup,
    image_path, hero_image_path, color_bg, color_deep, color_soft,
    can_x, can_y, can_w, can_h, sku, status, sort_order)
@@ -48,13 +48,13 @@ declare
   n integer;
   new_pack uuid;
 begin
-  for p in select id, mrp from public.products pr
-           where not exists (select 1 from public.d2c_packs k where k.product_id = pr.id) loop
+  for p in select id, mrp from public.items pr
+           where not exists (select 1 from public.store_packs k where k.product_id = pr.id) loop
     foreach n in array array[6, 12] loop
-      insert into public.d2c_packs (product_id, label, price, sort_order)
+      insert into public.store_packs (product_id, label, price, sort_order)
       values (p.id, 'Pack of ' || n, p.mrp * n, n)
       returning id into new_pack;
-      insert into public.d2c_pack_items (pack_id, product_id, cans) values (new_pack, p.id, n);
+      insert into public.store_pack_items (pack_id, product_id, cans) values (new_pack, p.id, n);
     end loop;
   end loop;
 end $$;
@@ -79,5 +79,5 @@ from (values
   ('passion-fruit', 'Aliviya', 'I love the idea of passion fruit kombucha. It was flavourful and fizzy. Love the packaging.', '2026-11-10'),
   ('spiced-jamun', 'Rishu A', 'I loved the Spiced Jamun flavour. It was so refreshing and flavourful. Would like to order more. Highly recommended. Thanks.', '2026-11-10')
 ) as v (slug, name, body, created_at)
-join public.products p on p.slug = v.slug
+join public.items p on p.slug = v.slug
 where not exists (select 1 from public.reviews where source = 'drinkdunc.com');

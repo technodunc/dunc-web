@@ -47,9 +47,24 @@ Procedure after KYC:
 | Item | Status |
 |---|---|
 | Bank account number in Settings | A dummy number (`000000000000`). Replace it before you send an invoice to a customer. |
-| First lot of real stock | Not entered. The shop shows each pack as sold out until a lot is received. |
-| Sleeve for each product | Not linked. Link it in Products so that a receipt removes sleeves. |
+| First purchase order of real stock | Not entered. The shop shows each pack as sold out until a purchase order is completed. |
+| Sleeve for each item | Not linked. Link it in Items so that a completed purchase order removes sleeves. |
 | Daily job (`CRON_SECRET` in Vercel) | Not set. The job is off. Use Check now in Notifications. |
 | GST on the delivery charge | Not confirmed with the accountant. |
 | Database password in the Google Doc "Work Log" | Remove it from the document and change the password. |
 | Automatic tax invoice for a paid website order | Not made. An admin issues the invoice from the order. |
+| Reorder level for each item | Not set (0). Set it in Items so that the Dashboard asks for a purchase order. |
+| Price for each can on purchase orders | Not entered. The Dashboard shows no gross profit until it is entered. |
+| Vendor types | After the migration, each old vendor has the type Other. Set the type in Purchases, Vendors. |
+| Access for each admin | After the migration, each admin of today has full access. Reduce it in Settings, Users and access. |
+
+## 4. Migration `0007_modules.sql` (do this first)
+
+The new code does not work until this migration runs. The live website and the portal stop between step 2 and step 4.
+
+1. Make a backup in Supabase (Database, Backups).
+2. Open the Supabase SQL editor. Paste all of `supabase/migrations/0007_modules.sql`. Run it.
+3. Upload the new code to GitHub (Codespaces). Vercel builds it.
+4. Open the website and the portal. Make sure that both load.
+
+Do not upload the code before the migration. The Vercel build reads the `items` table and fails without it.

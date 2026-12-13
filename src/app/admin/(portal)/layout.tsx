@@ -1,5 +1,7 @@
 import { AdminNav } from "@/components/admin/AdminNav";
 import { adminBase, requireAdmin } from "@/lib/admin/auth";
+import { MODULE_KEYS } from "@/lib/admin/access";
+import { storageUrl } from "@/lib/storage";
 import { createClient } from "@/lib/supabase/server";
 
 // Shell for every signed-in portal page. requireAdmin() stops anyone who is
@@ -18,11 +20,13 @@ export default async function PortalLayout({ children }: { children: React.React
       <AdminNav
         base={base}
         superadmin={admin.role === "superadmin"}
+        canView={MODULE_KEYS.filter((k) => admin.access[k].view)}
         pendingReviews={count ?? 0}
         unread={unread ?? 0}
         user={{
           name: [admin.firstName, admin.lastName].filter(Boolean).join(" "),
           email: admin.email,
+          avatarUrl: admin.avatarPath ? storageUrl("avatars", admin.avatarPath) : admin.googlePhoto,
         }}
         // On the subdomain the shop is a different site; otherwise it is "/".
         shopUrl={base ? "/" : (process.env.NEXT_PUBLIC_SHOP_URL ?? "https://drinkdunc.com")}

@@ -27,7 +27,7 @@ export default async function BatchTrace({ params }: { params: Promise<{ id: str
   if (!batch) notFound();
   const { data: lineRows } = await supabase
     .from("lot_items")
-    .select("id, mfg_date, expiry_date, cans_received, cans_left, product:products(name), lot:lots(id, code, kind, status)")
+    .select("id, mfg_date, expiry_date, cans_received, cans_left, product:items(name), lot:lots(id, code, kind, status)")
     .eq("batch_id", id)
     .order("mfg_date");
   const lines = (lineRows ?? []) as unknown as Line[];
@@ -90,7 +90,7 @@ export default async function BatchTrace({ params }: { params: Promise<{ id: str
                 <tr key={l.id} className="border-b border-line last:border-0">
                   <td className="px-4 py-2.5">
                     {l.lot && (
-                      <Link href={adminHref(base, `/inventory/lots/${l.lot.id}`)} className="font-mono text-[13px] underline">
+                      <Link href={adminHref(base, `/purchases/orders/${l.lot.id}`)} className="font-mono text-[13px] underline">
                         {l.lot.code}
                       </Link>
                     )}

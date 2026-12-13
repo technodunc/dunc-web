@@ -11,7 +11,7 @@ export default async function NewExpense() {
   const supabase = await createClient();
   const [{ data }, { data: vendors }] = await Promise.all([
     supabase.from("expense_categories").select("id, name, emoji").order("name"),
-    supabase.from("expense_vendors").select("name").order("name"),
+    supabase.from("vendors").select("name").order("name"),
   ]);
   return (
     <ExpenseForm
@@ -20,7 +20,7 @@ export default async function NewExpense() {
       backHref={adminHref(base, "/expenses")}
       vendors={(vendors ?? []).map((v) => v.name)}
       categoriesHref={adminHref(base, "/expenses/categories")}
-      vendorsHref={adminHref(base, "/expenses/vendors")}
+      vendorsHref={adminHref(base, "/purchases/vendors")}
       receiptUrl={null}
       now={new Date().toISOString()}
     />

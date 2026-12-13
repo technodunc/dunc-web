@@ -3,7 +3,7 @@
 import { refresh, revalidateTag } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/app/admin/actions";
-import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
+import { adminBase, adminHref, requireAdmin, requireEdit } from "@/lib/admin/auth";
 import { emailPendingAlerts } from "@/lib/admin/alert-email";
 import { CANS_PER_BOX, todayIST } from "@/lib/admin/stock";
 import { TAGS } from "@/lib/catalog";
@@ -26,12 +26,13 @@ const stockChanged = () => {
 };
 
 export async function createLot(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("purchases");
   const head = z
     .object({
       warehouse_id: z.uuid("Choose a warehouse."),
       vendor_id: z.uuid().or(z.literal("")),
       ordered_at: day,
+      expected_at: day.or(z.literal("")).optional(),
       note: z.string().trim().max(300, "Keep the note under 300 characters."),
     })
     .safeParse(Object.fromEntries(form));
@@ -44,7 +45,7 @@ export async function createLot(_prev: FormState, form: FormData): Promise<FormS
     return { error: "The order date cannot be in the future.", fields: { ordered_at: "This date is in the future." } };
   }
   // One "boxes_<product id>" field per flavour.
-  const lines: { product_id: string; boxes_ordered: number; cans_ordered: number }[] = [];
+  const lines: { product_id: string; boxes_ordered: number; cans_ordered: number; unit_cost: number }[] = [];
   for (const [key, raw] of form.entries()) {
     if (!key.startsWith("boxes_") || raw === "") continue;
     const productId = key.slice(6);
@@ -52,7 +53,14 @@ export async function createLot(_prev: FormState, form: FormData): Promise<FormS
     if (!uuid.test(productId) || !Number.isInteger(boxes) || boxes < 0 || boxes > 100_000) {
       return { error: "Boxes must be whole numbers.", fields: { [key]: "Enter a whole number of boxes." } };
     }
-    if (boxes > 0) lines.push({ product_id: productId, boxes_ordered: boxes, cans_ordered: boxes * CANS_PER_BOX });
+    // "cost_<product id>": what DUNC pays per can, GST excluded. Empty = 0.
+    const cost = Number(form.get(`cost_${productId}`) || 0);
+    if (!Number.isFinite(cost) || cost < 0 || cost > 100_000) {
+      return { error: "Check the price per can.", fields: { [`cost_${productId}`]: "Enter a price, e.g. 42.50." } };
+    }
+    if (boxes > 0) {
+      lines.push({ product_id: productId, boxes_ordered: boxes, cans_ordered: boxes * CANS_PER_BOX, unit_cost: Math.round(cost * 100) / 100 });
+    }
   }
   if (lines.length === 0) return { error: "Enter the number of boxes for at least one flavour." };
 
@@ -63,26 +71,27 @@ export async function createLot(_prev: FormState, form: FormData): Promise<FormS
       warehouse_id: head.data.warehouse_id,
       vendor_id: head.data.vendor_id || null,
       ordered_at: head.data.ordered_at,
+      expected_at: head.data.expected_at || null,
       note: head.data.note || null,
     })
     .select("id")
     .single();
   if (error || !lot) {
     console.error("createLot failed:", error?.message);
-    return { error: "The lot could not be saved. Try again." };
+    return { error: "The purchase order could not be saved. Try again." };
   }
   const { error: lineError } = await supabase.from("lot_items").insert(lines.map((l) => ({ ...l, lot_id: lot.id })));
   if (lineError) {
     console.error("createLot lines failed:", lineError.message);
     await supabase.from("lots").delete().eq("id", lot.id);
-    return { error: "The lot could not be saved. Try again." };
+    return { error: "The purchase order could not be saved. Try again." };
   }
-  return { ok: true, href: adminHref(await adminBase(), `/inventory/lots/${lot.id}`) };
+  return { ok: true, href: adminHref(await adminBase(), `/purchases/orders/${lot.id}`) };
 }
 
 /** Ordered -> in transit (the manufacturer has canned and shipped it). */
 export async function markInTransit(id: string, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("purchases");
   const mfg = String(form.get("mfg_date") ?? "");
   if (mfg && (!day.safeParse(mfg).success || mfg > todayIST())) {
     return { error: "Check the manufacturing date.", fields: { mfg_date: "Choose a date that is not in the future." } };
@@ -95,7 +104,7 @@ export async function markInTransit(id: string, _prev: FormState, form: FormData
     .eq("status", "ordered");
   if (error) {
     console.error("markInTransit failed:", error.message);
-    return { error: "The lot could not be updated. Try again." };
+    return { error: "The purchase order could not be updated. Try again." };
   }
   if (mfg) await supabase.from("lot_items").update({ mfg_date: mfg }).eq("lot_id", id);
   refresh();
@@ -103,12 +112,12 @@ export async function markInTransit(id: string, _prev: FormState, form: FormData
 }
 
 export async function cancelLot(id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("purchases");
   const supabase = await createClient();
   const { error } = await supabase.from("lots").update({ status: "cancelled" }).eq("id", id).in("status", ["ordered", "in_transit"]);
   if (error) {
     console.error("cancelLot failed:", error.message);
-    return { error: "The lot could not be cancelled. Try again." };
+    return { error: "The purchase order could not be cancelled. Try again." };
   }
   refresh();
   return { ok: true };
@@ -116,7 +125,7 @@ export async function cancelLot(id: string): Promise<FormState> {
 
 /** Fields: received_at, and per line batch_<id>, mfg_<id>, cans_<id>. */
 export async function receiveLot(id: string, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("purchases");
   const received = String(form.get("received_at") ?? "");
   if (!day.safeParse(received).success) return { error: "Choose the date the lot arrived.", fields: { received_at: "Choose a date." } };
 
@@ -146,7 +155,7 @@ export async function receiveLot(id: string, _prev: FormState, form: FormData): 
 }
 
 export async function adjustStock(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("inventory");
   const parsed = z
     .object({
       lot_item_id: z.uuid(),
@@ -213,7 +222,7 @@ export async function runChecks(): Promise<FormState & { count?: number }> {
  * sampling only. Fields per flavour: cans_<id>, batch_<id>, mfg_<id>.
  */
 export async function receiveReturn(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("inventory");
   const head = z
     .object({
       customer_id: z.uuid("Choose the customer."),
@@ -228,7 +237,7 @@ export async function receiveReturn(_prev: FormState, form: FormData): Promise<F
     return { error: "Check the highlighted fields.", fields };
   }
   const supabase = await createClient();
-  const { data: products } = await supabase.from("products").select("id");
+  const { data: products } = await supabase.from("items").select("id");
   const items: { product_id: string; batch_id: string; mfg_date: string; cans: number }[] = [];
   const fields: Record<string, string> = {};
   for (const p of products ?? []) {
@@ -257,5 +266,5 @@ export async function receiveReturn(_prev: FormState, form: FormData): Promise<F
     return { error: error ? readable(error, "The return could not be saved. Try again.") : "The return could not be saved. Try again." };
   }
   revalidateTag(TAGS.catalog, { expire: 0 });
-  return { ok: true, href: adminHref(await adminBase(), `/inventory/lots/${lot}`) };
+  return { ok: true, href: adminHref(await adminBase(), `/purchases/orders/${lot}`) };
 }

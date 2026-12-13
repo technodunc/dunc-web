@@ -1,4 +1,4 @@
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireAccess } from "@/lib/admin/auth";
 import { csvDate, dayRange, toCsv } from "@/lib/admin/csv";
 import { CHANNELS, type InvoiceSnapshot, PAYMENT_METHODS, round2 } from "@/lib/admin/sales";
 import { MOVE_LABEL } from "@/lib/admin/stock";
@@ -102,7 +102,7 @@ const BUILDERS: Record<string, (db: Supabase, r: Range) => Promise<Table>> = {
   "stock-movements": async (db, r) => {
     const { data, error } = await db
       .from("stock_movements")
-      .select("kind, cans, note, created_at, lot_item:lot_items(mfg_date, expiry_date, product:products(name, sku), batch:batches(code), lot:lots(code)), order_item:order_items(order:orders(number))")
+      .select("kind, cans, note, created_at, lot_item:lot_items(mfg_date, expiry_date, product:items(name, sku), batch:batches(code), lot:lots(code)), order_item:order_items(order:orders(number))")
       .gte("created_at", r.start)
       .lte("created_at", r.end)
       .order("created_at")
@@ -133,7 +133,7 @@ const BUILDERS: Record<string, (db: Supabase, r: Range) => Promise<Table>> = {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function GET(request: Request, { params }: { params: Promise<{ kind: string }> }) {
-  await requireAdmin();
+  await requireAccess("sales");
   const { kind } = await params;
   const build = Object.hasOwn(BUILDERS, kind) ? BUILDERS[kind] : null;
   const url = new URL(request.url);

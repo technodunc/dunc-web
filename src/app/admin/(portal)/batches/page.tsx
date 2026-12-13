@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "Batches" };
 
 const FIELDS: FieldDef[] = [
-  { name: "code", label: "Batch ID", placeholder: "e.g. NSF2175", span: 4, mono: true, hint: "As printed on the can." },
+  { name: "code", required: true, label: "Batch ID", placeholder: "e.g. NSF2175", span: 4, mono: true, hint: "As printed on the can." },
   { name: "description", label: "Description", placeholder: "Anything worth remembering about this batch", span: 8 },
 ];
 

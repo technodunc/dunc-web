@@ -3,7 +3,8 @@
 import { refresh, revalidateTag } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/app/admin/actions";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireEdit } from "@/lib/admin/auth";
+import type { ModuleKey } from "@/lib/admin/access";
 import { TAGS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 
@@ -29,6 +30,16 @@ const whole = (label: string, min: number, max: number) =>
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date.");
 const upperCode = (pattern: RegExp, message: string) =>
   z.string().trim().toUpperCase().regex(pattern, message);
+
+// The module each list belongs to: its edit switch guards the list.
+const MASTER_MODULE: Record<string, ModuleKey> = {
+  sleeves: "purchases",
+  batches: "batches",
+  warehouses: "distribution",
+  coupons: "store",
+  customers: "sales",
+  vendors: "purchases",
+};
 
 const ENTITIES = {
   sleeves: {
@@ -108,12 +119,28 @@ const ENTITIES = {
     inUse: "Orders or returns are linked to this customer, so it cannot be deleted.",
     tags: [] as string[],
   },
+  vendors: {
+    table: "vendors",
+    schema: z.object({
+      kind: z.enum(["manufacturer", "sleeve", "packaging", "logistics", "service", "other"]),
+      name: z.string().trim().min(1, "Enter the name.").max(80, "Keep the name under 80 characters."),
+      contact_person: z.string().trim().max(80, "Keep this under 80 characters.").transform((v) => v || null),
+      phone: z.string().trim().max(20, "Keep the phone number under 20 characters.").transform((v) => v || null),
+      email: z.email("Enter a valid email address.").or(z.literal("")).transform((v) => v.toLowerCase() || null),
+      gstin: z.string().trim().toUpperCase().regex(/^[0-9]{2}[A-Z0-9]{13}$/, "A GSTIN has 15 characters.").or(z.literal("")).transform((v) => v || null),
+      details: z.string().trim().max(200, "Keep the notes under 200 characters.").transform((v) => v || null),
+    }),
+    duplicate: { name: "This vendor is already saved." },
+    // Purchase orders keep working: their vendor becomes "Not recorded".
+    inUse: "This vendor could not be deleted.",
+    tags: [] as string[],
+  },
 } as const;
 
 export type MasterKind = keyof typeof ENTITIES;
 
 export async function saveMaster(kind: MasterKind, id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit(MASTER_MODULE[kind]);
   const entity = ENTITIES[kind];
   if (!entity) return { error: "Unknown list." };
   const parsed = entity.schema.safeParse(Object.fromEntries(form));
@@ -138,7 +165,7 @@ export async function saveMaster(kind: MasterKind, id: string | null, _prev: For
 }
 
 export async function deleteMaster(kind: MasterKind, id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit(MASTER_MODULE[kind]);
   const entity = ENTITIES[kind];
   if (!entity) return { error: "Unknown list." };
   const supabase = await createClient();
@@ -166,7 +193,7 @@ const sleeveMoveSchema = z.object({
 });
 
 export async function addSleeveMovement(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("purchases");
   const parsed = sleeveMoveSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const v = parsed.data;
@@ -231,7 +258,7 @@ const SETTINGS = {
 export type SettingsKey = keyof typeof SETTINGS;
 
 export async function saveSettings(key: SettingsKey, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("settings");
   const schema = SETTINGS[key];
   if (!schema) return { error: "Unknown settings." };
   const parsed = schema.safeParse(Object.fromEntries(form));
@@ -260,7 +287,7 @@ const packSchema = z.object({
 });
 
 export async function savePack(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("store");
   const parsed = packSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const v = parsed.data;
@@ -268,11 +295,11 @@ export async function savePack(id: string | null, _prev: FormState, form: FormDa
 
   // One pack per size for a flavour: the shop's cart tells packs apart by size.
   const { data: siblings } = await supabase
-    .from("d2c_packs")
-    .select("id, d2c_pack_items(product_id, cans)")
+    .from("store_packs")
+    .select("id, store_pack_items(product_id, cans)")
     .eq("product_id", v.product_id);
   const clash = (siblings ?? []).some(
-    (s) => s.id !== id && s.d2c_pack_items.length === 1 && s.d2c_pack_items[0].cans === v.cans,
+    (s) => s.id !== id && s.store_pack_items.length === 1 && s.store_pack_items[0].cans === v.cans,
   );
   if (clash) {
     const message = `This flavour already has a pack of ${v.cans}. Edit that one instead.`;
@@ -281,24 +308,24 @@ export async function savePack(id: string | null, _prev: FormState, form: FormDa
 
   const head = { label: v.label, price: v.price, is_active: v.is_active, sort_order: v.cans };
   if (id) {
-    const { error } = await supabase.from("d2c_packs").update(head).eq("id", id);
+    const { error } = await supabase.from("store_packs").update(head).eq("id", id);
     const items = error
       ? { error }
-      : await supabase.from("d2c_pack_items").update({ cans: v.cans }).eq("pack_id", id).eq("product_id", v.product_id);
+      : await supabase.from("store_pack_items").update({ cans: v.cans }).eq("pack_id", id).eq("product_id", v.product_id);
     if (error || items.error) {
       console.error("savePack failed:", (error ?? items.error)?.message);
       return { error: "The pack could not be saved. Try again." };
     }
   } else {
-    const { data: pack, error } = await supabase.from("d2c_packs").insert({ ...head, product_id: v.product_id }).select("id").single();
+    const { data: pack, error } = await supabase.from("store_packs").insert({ ...head, product_id: v.product_id }).select("id").single();
     if (error || !pack) {
       console.error("savePack failed:", error?.message);
       return { error: "The pack could not be saved. Try again." };
     }
-    const items = await supabase.from("d2c_pack_items").insert({ pack_id: pack.id, product_id: v.product_id, cans: v.cans });
+    const items = await supabase.from("store_pack_items").insert({ pack_id: pack.id, product_id: v.product_id, cans: v.cans });
     if (items.error) {
       console.error("savePack items failed:", items.error.message);
-      await supabase.from("d2c_packs").delete().eq("id", pack.id);
+      await supabase.from("store_packs").delete().eq("id", pack.id);
       return { error: "The pack could not be saved. Try again." };
     }
   }
@@ -308,9 +335,9 @@ export async function savePack(id: string | null, _prev: FormState, form: FormDa
 }
 
 export async function deletePack(id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("store");
   const supabase = await createClient();
-  const { error } = await supabase.from("d2c_packs").delete().eq("id", id);
+  const { error } = await supabase.from("store_packs").delete().eq("id", id);
   if (error) {
     console.error("deletePack failed:", error.message);
     return { error: "The pack could not be deleted. Switch it off instead." };

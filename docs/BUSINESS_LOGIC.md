@@ -4,9 +4,9 @@
 
 **Audience:** DUNC staff, developers and AI agents.
 
-**Source of truth for the rules:** `supabase/migrations/0005_operations.sql` and `0005a_shop_read.sql`. If this document and the database are different, the database is correct. Then correct this document.
+**Source of truth for the rules:** `supabase/migrations/0005_operations.sql`, `0005a_shop_read.sql` and `0007_modules.sql`. If this document and the database are different, the database is correct. Then correct this document.
 
-**Last update:** 2026-12-09
+**Last update:** 2026-12-13
 
 ---
 
@@ -27,18 +27,22 @@ Use these terms only with these meanings. Do not use a different word for the sa
 |---|---|
 | Can | One 250 ml can of kombucha. The can is the unit for all stock quantities. |
 | Box | 24 cans of one flavour. |
-| Flavour | One product, for example Mint Mojito. Each flavour has one SKU. |
-| SKU | The product ID, for example `DUNC-001`. The invoice shows the SKU. |
+| Item | One thing that DUNC stocks and sells, for example Mint Mojito. The database table is `items`. |
+| Flavour | An item. The two words have the same meaning in this document. Each flavour has one SKU. |
+| SKU | The item ID, for example `DUNC-001`. The invoice shows the SKU. |
 | Sleeve | The printed wrap on one can. A sleeve is a raw material. |
 | Batch | One vat at the manufacturer. A batch has an ID and a description only. |
-| Lot | One order that DUNC gives to the manufacturer. A lot has one line for each flavour. |
+| Purchase order | One order that DUNC gives to a vendor. There are two types: cans and sleeves. |
+| Lot | A purchase order for cans. The database table is `lots`. A lot has one line for each flavour. |
+| Reorder level | The quantity at which the system asks for a new purchase order. |
+| Module | One part of the admin portal, for example Sales. Access is given for each module. |
 | Lot line | One flavour in one lot. A lot line has a batch, a manufacturing date and a quantity of cans. |
 | Manufacturing date | The date when the manufacturer put the drink into the cans. |
 | Best-before date | The manufacturing date plus the shelf life of the product (6 months). |
 | Warehouse | A location where DUNC keeps cans and from which DUNC sends orders. |
 | Sellable stock | Cans that DUNC can sell to D2C and B2B customers. |
 | Sampling stock | Cans that DUNC can give as samples only. DUNC must not sell these cans. |
-| D2C | Sales to persons through the website or WhatsApp. |
+| D2C | Sales to persons through the website or WhatsApp. The portal module for the website is Online Store. |
 | B2B | Sales to businesses, for example a hotel or a shop. |
 | Pack | A D2C sales unit of 6 or 12 cans of one flavour. |
 | Order | A request for cans from one customer through one channel. |
@@ -76,41 +80,72 @@ DUNC has two primary vendors:
 
 Flow:
 
-1. DUNC orders sleeves from the sleeve vendor. The minimum order is 15,000 sleeves for each flavour.
-2. The sleeve vendor sends the sleeves to the manufacturer.
-3. An admin records the quantity as `received` in Inventory, Sleeves.
-4. When DUNC receives a lot, the system removes one sleeve for each can received.
-5. If the manufacturer damages sleeves, an admin records the quantity as `wasted`.
-6. If a count shows a different quantity, an admin records a correction. A note is mandatory.
+1. An admin makes a sleeve purchase order in Purchases, Sleeves. The minimum order is 15,000 sleeves for each flavour.
+2. The state of the order is Open. The sleeve stock does not change.
+3. When the vendor accepts the order, the admin sets the state to In progress.
+4. The sleeve vendor sends the sleeves to the manufacturer.
+5. The admin marks the order done and enters the quantity counted. The system adds this quantity to the sleeve stock. The state is Completed.
+6. When DUNC completes a purchase order for cans, the system removes one sleeve for each can received.
+7. If the manufacturer damages sleeves, an admin records the quantity as `wasted`.
+8. If a count shows a different quantity, an admin records a correction. A note is mandatory.
 
 Rules:
 
-- Each product links to one sleeve.
-- If a product has no sleeve link, the system does not remove sleeves for that product.
+- Each item links to one sleeve.
+- If an item has no sleeve link, the system does not remove sleeves for that item.
+- Each vendor has a type: manufacturer, sleeve printer, packaging, logistics, service or other.
+- A purchase order for cans offers the manufacturers. A sleeve purchase order offers the sleeve printers.
+- Only the function `complete_sleeve_order` sets the received quantity of a sleeve purchase order.
+- Use the stock record `received` without a purchase order only for opening stock.
 - The system never changes a sleeve quantity directly. Each change is a new record.
 - When sleeve stock is at or below its alert level, the system makes an alert.
 
 ---
 
-## 5. Life of a lot
+## 5. Life of a purchase order
 
-A lot has one of these states: `ordered`, `in_transit`, `received`, `cancelled`.
+All stock comes into DUNC through a purchase order. The screens are in the Purchases module.
 
-1. An admin makes the lot. The admin selects the warehouse and the number of boxes for each flavour.
-2. The state is `ordered`.
-3. When the manufacturer sends the cans, the admin sets the state to `in_transit`. This step is optional.
-4. When the cans arrive, the admin receives the lot. For each flavour, the admin enters:
+A purchase order has one of these states:
+
+| State on the screen | Value in the database for cans (`lots`) | Value for sleeves (`sleeve_orders`) | Stock |
+|---|---|---|---|
+| Open | `ordered` | `open` | No change. |
+| In progress | `in_transit` | `in_progress` | No change. |
+| Completed | `received` | `completed` | The system adds the stock. |
+| Cancelled | `cancelled` | `cancelled` | No change. |
+
+Sequence for cans:
+
+1. An admin makes the purchase order. The admin selects the warehouse, the manufacturer and the boxes for each flavour.
+2. The admin can enter the price for each can and the expected date.
+3. The state is Open.
+4. When the manufacturer accepts the order, the admin sets the state to In progress.
+5. When the cans arrive, the admin marks the order done. For each flavour, the admin enters:
    - the batch ID on the cans,
    - the manufacturing date on the cans,
    - the number of cans counted.
-5. The system adds the cans to stock and removes the sleeves. The state is `received`.
+6. The system adds the cans to stock and removes the sleeves. The state is Completed.
 
 Rules:
 
-- An admin can cancel a lot only in the states `ordered` and `in_transit`.
+- An admin can cancel a purchase order only in the states Open and In progress.
 - The system refuses stock that is past its best-before date. The error shows in red.
-- A received lot cannot go back to a different state. Correct a wrong count with a correction record.
-- DUNC enters the cans that it has today as the first lot. Old stock numbers are not moved automatically.
+- A completed purchase order cannot go back to a different state. Correct a wrong count with a correction record.
+- DUNC enters the cans that it has today as the first purchase order. Old stock numbers are not moved automatically.
+- The price for each can is before GST. The dashboard uses it for the purchase value and the gross profit.
+
+### Reorder suggestions
+
+- Each item has a reorder level and an order quantity. Each sleeve has an alert level.
+- A reorder level of 0 sets the suggestion off for that item.
+- The system makes a suggestion when the sellable cans of an item are at or below its reorder level.
+- The system makes a suggestion when the stock of a sleeve is at or below its alert level.
+- The system does not make a suggestion if a purchase order for that item or sleeve is Open or In progress.
+- The Dashboard and the Purchases screen show each suggestion with two buttons: Approve and Deny.
+- Approve opens a new purchase order with the suggested quantity. The admin must save it.
+- Deny hides the suggestion for 7 days.
+- For cans, the suggested quantity is a whole number of boxes.
 
 ---
 
@@ -284,24 +319,126 @@ The system does these checks one time each day. An admin can also start the chec
 
 ## 13. Users and access
 
-- Only an admin can open the admin portal.
-- Only a superadmin can open the Users page and change roles.
-- The website (public) can read only: published products, active packs, approved reviews, delivery PIN prefixes and the available quantity for each flavour.
-- Only database functions change stock quantities. The functions are: `receive_lot`, `receive_return`, `adjust_stock`, `confirm_order`, `cancel_order`.
+### 13.1 Modules of the portal
 
+The sidebar shows the modules in this sequence:
+
+| Module | Contents |
+|---|---|
+| Dashboard | Figures for a period, stock, expiry, pending tasks, recent activity, quick actions. |
+| Items | The items that DUNC stocks and sells. |
+| Purchases | Purchase orders for cans, sleeve purchase orders, vendors. |
+| Batches | Batch ID and description. Trace of a batch. |
+| Inventory | Usable stock, the pipeline board and B2B returns. |
+| Sales | Orders (D2C and B2B), invoices, customers, exports. |
+| Distribution | Warehouses and dispatches. An admin arranges each delivery by hand (for example with Porter). A link to a courier tool is planned and is not made. |
+| Online Store | Website listings (packs), reviews, coupons. |
+| Expenses | Money out and money in, categories. |
+| Docs | All documents: uploaded files, issued invoices, expense receipts. |
+| Settings | Company data, users and access, the profile of the user. |
+
+### 13.2 Roles
+
+- A person has one role: customer, admin or superadmin.
+- Only an admin or a superadmin can open the admin portal.
+- A superadmin can view and edit all modules.
+- Only a superadmin can open Users and access, change a role and change access.
+
+### 13.3 Access for each module
+
+- An admin has two switches for each module: view and edit.
+- View lets the admin open the screens of the module.
+- Edit lets the admin change data in the module. Edit always includes view.
+- A new admin has no access. The superadmin must give access.
+- When a person is changed from admin to customer, the system deletes the access of that person.
+- A superadmin cannot change their own access.
+
+Some modules use data from other modules. When the superadmin gives a module, the system also gives view access to the modules that it needs. A message tells the superadmin.
+
+| Module | Needs view access to |
+|---|---|
+| Dashboard | Sales, Purchases, Inventory, Expenses, Batches |
+| Inventory | Items, Batches, Distribution |
+| Batches | Items |
+| Sales | Items, Inventory |
+| Purchases | Items, Inventory, Batches, Distribution |
+| Online Store | Items, Inventory |
+| Items, Expenses, Distribution, Docs, Settings | Nothing |
+
+- When the superadmin removes a module, the system also removes the modules that need it.
+- The server applies these rules again when it saves. The source is `src/lib/admin/access.ts`.
+
+### 13.4 How the system applies access
+
+- The server reads the role and the switches from the database on each request.
+- Each page checks view access. Each change checks edit access.
+- A change in access applies on the next click of the user. The user does not need to sign in again.
+- A user without access sees the No access screen. The screen tells the user to sign out and sign in again.
+- The database checks that the caller is an admin. The database does not check the module. The server does this check.
+- The profile screen is open to each admin. A user can change only their own name, phone, bio and photo.
+- The system records the date and time of each sign-in to the portal.
+
+### 13.5 Other rules
+
+- The website (public) can read only: published items, active packs, approved reviews, delivery PIN prefixes and the available quantity for each flavour.
+- Only database functions change stock quantities. The functions are: `receive_lot`, `receive_return`, `adjust_stock`, `confirm_order`, `cancel_order`, `complete_sleeve_order`.
 - The proxy asks Supabase on each request if the session is live.
 - Each page then checks the signature of the session token on the server and reads the role from the database.
 - Do not read the session from the cookie without a signature check.
+
+### 13.6 Documents
+
+- An admin with edit access to Docs can upload a file. The maximum size is 10 MB.
+- The permitted types are PDF, image (WebP, PNG, JPG), CSV, Word (.docx) and Excel (.xlsx).
+- The files are in a private store. The server gives a link that is valid for 1 minute.
+- The Docs table shows issued invoices only to a user with view access to Sales.
+- The Docs table shows expense receipts only to a user with view access to Expenses.
+- An admin deletes an invoice or a receipt in its own module, not in Docs.
+
+### 13.7 Dashboard figures
+
+- A period is the last 7, 30, 90 or 365 days in India time. Today is included.
+- Each figure shows the change from the period of the same length before it.
+- Total sales is the total of confirmed orders from the website, WhatsApp and B2B. GST is included.
+- Purchases is the value of the purchase orders made in the period. GST is not included.
+- Expenses is the money out recorded in Expenses. The location, channel and item filters do not change it.
+- Gross profit is sales before GST minus the cost of the cans sold.
+- The cost of one can is the average price on the purchase orders of that item.
+- If an item sold has no price on a purchase order, the dashboard shows no gross profit.
+- Reserved stock is the cans in confirmed orders that are not dispatched.
+
+### 13.8 Forms
+
+These rules apply to each form in the portal.
+
+- A long form shows its fields in numbered steps. A short form shows its fields in groups, each below a sub-heading.
+- The person sees all the steps at the top of the form. The person can select a step to go to it, forward or back.
+- The values stay in the form when the person changes step.
+- An asterisk (*) after a label shows a mandatory field. An asterisk after a step name shows that the step has an empty mandatory field.
+- The Save button is locked until each mandatory field has a value. A line below the button names the fields that are empty.
+- In a new record, the Save button is on the last step. In a record that exists, the Save button is on each step.
+- If the save fails, the form keeps all the values. The form opens the first step that has an error and shows the error below the field.
+- The server does all the checks again when it gets the form. The lock in the browser is a help, not a control.
+
+### 13.9 Profile photo
+
+- The default photo is the photo of the Google account of the person.
+- The person can upload a different photo. The person moves and enlarges the photo in a square window, and the portal keeps a square of 512 by 512 pixels.
+- The portal shows the photo in a circle.
+- "Use my Google photo" removes the uploaded photo.
+- Other people in the portal see the same photo: the uploaded photo, or the Google photo, or the first letter of the name. The Users and access screen shows it.
+- The database copies the address of the Google photo from the sign-in data at each sign-in. A user cannot write this value.
 
 ---
 
 ## 14. Status of the application
 
-| Part | Status on 2026-12-09 |
+| Part | Status on 2026-12-13 |
 |---|---|
 | Database tables and functions (sections 3 to 12) | Made. Functions not fully tested with real data. |
 | Sleeves, batches, warehouses, settings screens | Made. |
-| Lots, stock list, pipeline board, notifications screens | Made. Tested in the browser. The sleeve removal on receipt is not tested. |
+| Purchase orders for cans, stock list, pipeline board, notifications screens | Made. Tested in the browser before the change to modules. The sleeve removal on completion is not tested. |
+| Modules, access for each module, sleeve purchase orders, reorder suggestions, Docs, new Dashboard, profile | Made on 2026-12-13. Not tested: migration `0007_modules.sql` must run first. |
 | Packs and coupons screens | Made. |
 | Website checkout with packs and coupons | Made. Packs, coupons and PIN codes are tested. Payment is not tested: the Razorpay keys are not set. |
 | Orders, customers, payments, B2B returns, batch trace | Made. Tested in the browser. |
@@ -330,3 +467,6 @@ The system does these checks one time each day. An admin can also start the chec
 | 2026-12-09 | D2C: removed subscriptions. Packs are 6 and 12 cans only. |
 | 2026-12-09 | Exports and the daily job: added the rules below section 11. |
 | 2026-12-09 | Sales: added the order sequence, payment rules and document rules that the screens apply. |
+| 2026-12-13 | Portal changed to 11 modules. Products are now items. A lot is now a purchase order for cans. Added sleeve purchase orders, reorder suggestions, access for each module, Docs and the dashboard figures. |
+| 2026-12-13 | Forms: added steps, groups, the mandatory-field mark, the Save lock and the rule that a failed save keeps the values. Profile photo: Google photo is the default, with upload and square crop. |
+| 2026-12-13 | Profile photo: the database keeps the Google photo of each user (migration 0008), and the Users and access screen shows the photo of each person. |

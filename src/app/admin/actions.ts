@@ -3,7 +3,7 @@
 import { refresh as refreshPage, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { adminBase, adminHref, requireAdmin, requireSuperadmin } from "@/lib/admin/auth";
+import { adminBase, adminHref, requireEdit, requireSuperadmin } from "@/lib/admin/auth";
 import { TAGS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 
@@ -89,10 +89,12 @@ const productSchema = z.object({
   mrp: whole("MRP", 0, 100000),
   can_ml: whole("Can size", 1, 5000),
   shelf_life_months: whole("Best before", 1, 36),
+  reorder_at: whole("Reorder level", 0, 1_000_000),
+  reorder_qty: whole("Order quantity", 0, 1_000_000),
 });
 
 export async function saveProduct(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("items");
   const parsed = productSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
     return { error: "Some fields need attention.", fields: fieldErrors(parsed.error) };
@@ -114,33 +116,33 @@ export async function saveProduct(id: string | null, _prev: FormState, form: For
 
   const supabase = await createClient();
   const { error } = id
-    ? await supabase.from("products").update(row).eq("id", id)
-    : await supabase.from("products").insert(row);
+    ? await supabase.from("items").update(row).eq("id", id)
+    : await supabase.from("items").insert(row);
   if (error) {
     if (error.code === "23505") {
       return error.message.includes("sku")
-        ? { error: "Some fields need attention.", fields: { sku: "Another product already uses this ID." } }
-        : { error: "Some fields need attention.", fields: { slug: "Another product already uses this URL name." } };
+        ? { error: "Some fields need attention.", fields: { sku: "Another item already uses this ID." } }
+        : { error: "Some fields need attention.", fields: { slug: "Another item already uses this URL name." } };
     }
     console.error("saveProduct failed:", error.message);
-    return { error: "The product could not be saved. Try again." };
+    return { error: "The item could not be saved. Try again." };
   }
   refresh(TAGS.catalog);
-  redirect(adminHref(await adminBase(), "/products"));
+  redirect(adminHref(await adminBase(), "/items"));
 }
 
 export async function deleteProduct(id: string) {
-  await requireAdmin();
+  await requireEdit("items");
   const supabase = await createClient();
-  const { error } = await supabase.from("products").delete().eq("id", id);
+  const { error } = await supabase.from("items").delete().eq("id", id);
   if (error) console.error("deleteProduct failed:", error.message);
   refresh(TAGS.catalog, TAGS.reviews);
-  redirect(adminHref(await adminBase(), "/products"));
+  redirect(adminHref(await adminBase(), "/items"));
 }
 
 /** Quick stock change from the product list. */
 export async function setReviewStatus(id: string, status: "approved" | "rejected" | "pending") {
-  await requireAdmin();
+  await requireEdit("store");
   const supabase = await createClient();
   const { error } = await supabase.from("reviews").update({ status }).eq("id", id);
   if (error) console.error("setReviewStatus failed:", error.message);
@@ -148,7 +150,7 @@ export async function setReviewStatus(id: string, status: "approved" | "rejected
 }
 
 export async function deleteReview(id: string) {
-  await requireAdmin();
+  await requireEdit("store");
   const supabase = await createClient();
   const { data } = await supabase.from("reviews").select("photos").eq("id", id).maybeSingle();
   const photos = (data?.photos as string[] | undefined) ?? [];
@@ -182,6 +184,15 @@ export async function changeRole(_prev: FormState, form: FormData): Promise<Form
     if (error.code === "42501" || error.code === "22023") return { error: error.message };
     console.error("changeRole failed:", error.message);
     return { error: "The role could not be changed. Try again." };
+  }
+  // A person who is no longer an admin keeps no module access, so making
+  // them an admin again later starts from nothing.
+  if (parsed.data.role === "customer") {
+    const { data: target } = await supabase.from("users").select("id").eq("email", parsed.data.email).maybeSingle();
+    if (target) {
+      const { error: clearError } = await supabase.from("user_access").delete().eq("user_id", target.id);
+      if (clearError) console.error("changeRole: access not cleared:", clearError.message);
+    }
   }
   refreshPage();
   return { ok: true };

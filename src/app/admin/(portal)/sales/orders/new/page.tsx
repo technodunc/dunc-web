@@ -17,13 +17,13 @@ export default async function NewOrder() {
   const [{ data: customers }, { data: warehouses }, { data: products }, pipeline] = await Promise.all([
     supabase.from("customers").select("id, name, kind, city").order("name").limit(2000),
     supabase.from("warehouses").select("id, name").eq("is_active", true).order("name"),
-    supabase.from("products").select("id, name, sku, mrp, gst_percent").order("sort_order").order("name"),
+    supabase.from("items").select("id, name, sku, mrp, gst_percent").order("sort_order").order("name"),
     loadPipeline(),
   ]);
 
   const fields: FieldDef[] = [
     {
-      name: "channel",
+      name: "channel", section: "Order", sectionHint: "Who buys, through which channel, and from which warehouse.",
       label: "Channel",
       type: "select",
       span: 4,
@@ -32,19 +32,19 @@ export default async function NewOrder() {
       hint: "Sampling and replacement leave at zero value.",
     },
     {
-      name: "customer_id",
+      name: "customer_id", required: true, section: "Order",
       label: "Customer",
       type: "select",
       span: 4,
       options: [{ value: "", label: "Choose a customer" }, ...(customers ?? []).map((c) => ({ value: c.id, label: c.city ? `${c.name} · ${c.city}` : c.name }))],
       hint: "Add new ones under Sales, Customers.",
     },
-    { name: "warehouse_id", label: "Ships from", type: "select", span: 4, options: (warehouses ?? []).map((w) => ({ value: w.id, label: w.name })) },
+    { name: "warehouse_id", required: true, section: "Order", label: "Ships from", type: "select", span: 4, options: (warehouses ?? []).map((w) => ({ value: w.id, label: w.name })) },
     ...(products ?? []).flatMap((p): FieldDef[] => {
       const s = pipeline.byProduct[p.id] ?? { sellable: 0, sampling: 0 };
       return [
         {
-          name: `cans_${p.id}`,
+          name: `cans_${p.id}`, section: "Items", sectionHint: "Fill only the flavours in this order. Leave the others empty.",
           label: `${p.name}: cans`,
           type: "number",
           span: 6,
@@ -52,7 +52,7 @@ export default async function NewOrder() {
           hint: `${s.sellable.toLocaleString("en-IN")} to sell${s.sampling ? ` · ${s.sampling.toLocaleString("en-IN")} sampling only` : ""} · a box is 24`,
         },
         {
-          name: `price_${p.id}`,
+          name: `price_${p.id}`, section: "Items",
           label: "Price per can, before GST (₹)",
           type: "number",
           span: 6,
@@ -61,14 +61,14 @@ export default async function NewOrder() {
         },
       ];
     }),
-    { name: "delivery", label: "Delivery charge (₹)", type: "number", span: 4, defaultValue: 0 },
-    { name: "notes", label: "Note", span: 8, placeholder: "PO number, who asked, anything agreed" },
-    { name: "ship_name", label: "Ship to a different address: name", span: 6, hint: "Leave all of these empty to ship to the billing address." },
-    { name: "ship_line1", label: "Address line 1", span: 6 },
-    { name: "ship_line2", label: "Address line 2", span: 4 },
-    { name: "ship_city", label: "City", span: 3 },
-    { name: "ship_state", label: "State", span: 3 },
-    { name: "ship_pincode", label: "PIN code", span: 2, mono: true },
+    { name: "delivery", section: "Delivery and note", label: "Delivery charge (₹)", type: "number", span: 4, defaultValue: 0 },
+    { name: "notes", section: "Delivery and note", label: "Note", span: 8, placeholder: "PO number, who asked, anything agreed" },
+    { name: "ship_name", section: "Ship to", sectionHint: "Only for a delivery address that is not the billing address. Leave all of these empty to ship to the billing address.", label: "Name at the delivery address", span: 6 },
+    { name: "ship_line1", section: "Ship to", label: "Address line 1", span: 6 },
+    { name: "ship_line2", section: "Ship to", label: "Address line 2", span: 4 },
+    { name: "ship_city", section: "Ship to", label: "City", span: 3 },
+    { name: "ship_state", section: "Ship to", label: "State", span: 3 },
+    { name: "ship_pincode", section: "Ship to", label: "PIN code", span: 2, mono: true },
   ];
 
   return (
@@ -82,7 +82,7 @@ export default async function NewOrder() {
         Saved as pending. Nothing leaves stock until you confirm it on the next screen; cans are then taken earliest best-before first.
       </p>
       <section className="card p-4 sm:p-5">
-        <ActionForm action={createOrder} fields={fields} submit="Save order" saved="Order saved." />
+        <ActionForm action={createOrder} fields={fields} submit="Save order" saved="Order saved." steps />
       </section>
     </div>
   );

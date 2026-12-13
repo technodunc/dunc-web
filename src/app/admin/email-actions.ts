@@ -1,13 +1,13 @@
 "use server";
 
 import type { FormState } from "@/app/admin/actions";
-import { requireAdmin } from "@/lib/admin/auth";
+import { requireEdit } from "@/lib/admin/auth";
 import { alertRecipients, emailReady, sendEmail } from "@/lib/admin/alert-email";
 import { createClient } from "@/lib/supabase/server";
 
 /** Sends a short test message to the alert addresses, to prove Brevo is connected. */
 export async function sendTestEmail(): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("settings");
   if (!emailReady()) return { error: "The email service is not connected. Set BREVO_API_KEY and ALERT_FROM_EMAIL on the server, then restart it." };
   const to = await alertRecipients(await createClient());
   if (to.length === 0) return { error: "Save at least one address under Alert emails first." };

@@ -1,131 +1,170 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PageHeader } from "@/components/admin/ui";
-import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
-import { loadPipeline } from "@/lib/admin/pipeline";
-import { cans } from "@/lib/admin/stock";
+import { Empty, PageHeader } from "@/components/admin/ui";
+import { adminBase, adminHref, requireAccess } from "@/lib/admin/auth";
+import { getThresholds } from "@/lib/admin/settings";
+import { CLASS_BADGE, CLASS_LABEL, type StockClass, cans, classify, daysBetween, fmtDay, todayIST } from "@/lib/admin/stock";
+import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Pipeline" };
+export const metadata: Metadata = { title: "Stock" };
 
-const PERIODS = [30, 90, 365];
-const uuid = /^[0-9a-f-]{36}$/;
+type Line = {
+  id: string;
+  cans_left: number;
+  mfg_date: string | null;
+  expiry_date: string | null;
+  sampling_only: boolean;
+  product: { id: string; name: string; color_bg: string } | null;
+  batch: { code: string } | null;
+  lot: { id: string; code: string; received_at: string | null; warehouse: { name: string } | null };
+};
 
-export default async function PipelinePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await requireAdmin();
+// What DUNC holds right now. A purchase order appears here only after it is
+// marked done; cans leave when an order is confirmed.
+export default async function Stock() {
+  await requireAccess("inventory");
   const base = await adminBase();
-  const q = await searchParams;
-  const product = q.product && uuid.test(q.product) ? q.product : undefined;
-  const batch = q.batch && uuid.test(q.batch) ? q.batch : undefined;
-  const days = PERIODS.includes(Number(q.days)) ? Number(q.days) : 30;
-  const data = await loadPipeline({ product, batch, days });
-  const top = Math.max(1, ...data.funnel.map((f) => f.cans));
-  const empty = data.columns.every((c) => c.cards.length === 0);
+  const supabase = await createClient();
+  const [{ data, error }, t] = await Promise.all([
+    supabase
+      .from("lot_items")
+      .select(
+        "id, cans_left, mfg_date, expiry_date, sampling_only, product:items(id, name, color_bg), batch:batches(code), lot:lots!inner(id, code, status, received_at, warehouse:warehouses(name))",
+      )
+      .gt("cans_left", 0)
+      .eq("lot.status", "received")
+      .limit(1000),
+    getThresholds(),
+  ]);
+  const today = todayIST();
+  // First to ship at the top: earliest best-before date.
+  const shelf = ((data ?? []) as unknown as Line[])
+    .map((i) => ({ ...i, cls: classify({ ...i, received_at: i.lot.received_at }, t, today) }))
+    .sort((a, b) => (a.expiry_date ?? "").localeCompare(b.expiry_date ?? "") || (a.mfg_date ?? "").localeCompare(b.mfg_date ?? ""));
+  const sum = (rows: typeof shelf) => rows.reduce((n, i) => n + i.cans_left, 0);
+  const by = (cls: StockClass[]) => sum(shelf.filter((i) => cls.includes(i.cls)));
+  const total = sum(shelf);
+
+  const flavours = [...new Map(shelf.map((i) => [i.product?.id, i.product])).values()].filter(Boolean).map((p) => {
+    const rows = shelf.filter((i) => i.product?.id === p!.id);
+    return { ...p!, sellable: sum(rows.filter((i) => i.cls === "fresh" || i.cls === "ageing")), other: sum(rows.filter((i) => i.cls === "sampling" || i.cls === "expired")) };
+  });
+  const places = [...new Set(shelf.map((i) => i.lot.warehouse?.name ?? "No warehouse"))].map((name) => ({
+    name,
+    cans: sum(shelf.filter((i) => (i.lot.warehouse?.name ?? "No warehouse") === name)),
+  }));
+
+  const tiles = [
+    { label: "Can be sold", value: by(["fresh", "ageing"]), note: "Open to the shop and to orders" },
+    { label: "Sampling only", value: by(["sampling"]), note: `Returned, or under ${t.min_sale_days} days to best before` },
+    { label: "Expired", value: by(["expired"]), note: "Write these off" },
+    { label: "All cans held", value: total, note: `${shelf.length} stock ${shelf.length === 1 ? "line" : "lines"}` },
+  ];
 
   return (
     <>
-      <PageHeader title="Pipeline" description="Where every can is right now, from the order to the manufacturer through to delivery." />
-
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-3">
-        <div>
-          <label htmlFor="f-product" className="field-label">Flavour</label>
-          <select id="f-product" name="product" defaultValue={product ?? ""} className="input min-w-40">
-            <option value="">All flavours</option>
-            {data.products.map((p) => (
-              <option key={p.id} value={p.id}>{p.name}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-batch" className="field-label">Batch</label>
-          <select id="f-batch" name="batch" defaultValue={batch ?? ""} className="input min-w-36">
-            <option value="">All batches</option>
-            {data.batches.map((b) => (
-              <option key={b.id} value={b.id}>{b.code}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="f-days" className="field-label">Period</label>
-          <select id="f-days" name="days" defaultValue={days} className="input">
-            {PERIODS.map((d) => (
-              <option key={d} value={d}>Last {d} days</option>
-            ))}
-          </select>
-        </div>
-        <button type="submit" className="btn">Apply</button>
-        {(product || batch || days !== 30) && (
-          <Link href={adminHref(base, "/inventory")} className="btn btn-ghost">Clear</Link>
-        )}
-      </form>
-      {batch && <p className="mb-4 text-xs text-muted">The batch filter applies to stock columns. Shipped and Delivered show all batches.</p>}
-
-      {data.error && (
-        <p role="alert" className="card mb-4 border-danger px-4 py-3 text-sm text-danger">
-          The pipeline could not be loaded: {data.error}
+      <PageHeader title="Stock" description="The cans DUNC holds today. A purchase order adds to this list only when it is marked done." />
+      {error ? (
+        <p role="alert" className="card border-danger px-4 py-3 text-sm text-danger">
+          Stock could not be loaded: {error.message}
         </p>
-      )}
-
-      <section className="card p-4 sm:p-5" aria-labelledby="flow-h">
-        <h2 id="flow-h" className="text-sm font-medium">
-          Flow of cans <span className="font-normal text-muted">· last {days} days</span>
-        </h2>
-        <dl className="mt-4 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 lg:grid-cols-1">
-          {data.funnel.map((f) => (
-            <div key={f.label} className="grid grid-cols-[6.5rem_1fr_4.5rem] items-center gap-3 text-[13px]">
-              <dt className="text-muted">{f.label}</dt>
-              <dd aria-hidden className="h-2 overflow-hidden rounded-full bg-raised">
-                <span className="block h-full rounded-full bg-fg" style={{ width: `${(f.cans / top) * 100}%`, opacity: f.cans ? 0.85 : 0 }} />
-              </dd>
-              <dd className="text-right font-mono tabular-nums">{cans(f.cans)}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      {empty ? (
-        <div className="card mt-6 px-6 py-14 text-center">
-          <p className="font-medium">Nothing in the pipeline yet</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-muted">
-            Place your first lot and receive it. Cans then move across this board as lots arrive and orders ship.
-          </p>
-          <Link href={adminHref(base, "/inventory/lots/new")} className="btn btn-primary mt-5">New lot</Link>
-        </div>
+      ) : shelf.length === 0 ? (
+        <Empty
+          title="No stock yet"
+          body="Stock appears here when a purchase order for cans is marked done."
+          action={{ href: adminHref(base, "/purchases"), label: "Open purchase orders" }}
+        />
       ) : (
-        <div className="-mx-4 mt-6 overflow-x-auto px-4 pb-2 md:-mx-8 md:px-8">
-          <ol className="flex min-w-max gap-3">
-            {data.columns.map((c) => (
-              <li key={c.key} className="flex w-64 shrink-0 flex-col">
-                <div className="mb-2 px-1">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="text-sm font-medium">{c.title}</h2>
-                    <span className={`font-mono text-sm tabular-nums ${c.cans && c.tone === "danger" ? "text-danger" : c.cans && c.tone === "warn" ? "text-warn" : ""}`}>
-                      {cans(c.cans)}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted">{c.hint}</p>
-                </div>
-                <ul className="flex max-h-[28rem] flex-1 flex-col gap-2 overflow-y-auto rounded-lg border border-line bg-raised p-2">
-                  {c.cards.length === 0 ? (
-                    <li className="px-2 py-6 text-center text-xs text-muted">Nothing here</li>
-                  ) : (
-                    c.cards.map((card) => (
-                      <li key={card.id}>
-                        <Link href={adminHref(base, card.href)} className="card block px-3 py-2.5 transition-colors hover:border-fg">
-                          <span className="flex items-center gap-2">
-                            {card.color && <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-line" style={{ background: card.color }} />}
-                            <span className="min-w-0 flex-1 truncate text-sm font-medium">{card.title}</span>
-                            <span className="font-mono text-[13px] tabular-nums">{cans(card.cans)}</span>
-                          </span>
-                          <span className="mt-1 block truncate text-xs text-muted">{card.sub}</span>
-                        </Link>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </li>
+        <>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {tiles.map((x) => (
+              <div key={x.label} className="card p-4">
+                <dt className="text-[13px] text-muted">{x.label}</dt>
+                <dd className="mt-1 font-mono text-2xl font-semibold tabular-nums">{cans(x.value)}</dd>
+                <dd className="mt-1 text-xs text-muted">{x.note}</dd>
+              </div>
             ))}
-          </ol>
-        </div>
+          </dl>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <section className="card">
+              <h2 className="border-b border-line px-4 py-3 text-sm font-medium sm:px-5">By flavour</h2>
+              <ul>
+                {flavours.map((f) => (
+                  <li key={f.id} className="flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm last:border-0 sm:px-5">
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-line" style={{ background: f.color_bg }} />
+                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
+                    {f.other > 0 && <span className="text-xs text-muted">+{cans(f.other)} not for sale</span>}
+                    <span className="font-mono text-[13px] tabular-nums">{cans(f.sellable)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+            <section className="card">
+              <h2 className="border-b border-line px-4 py-3 text-sm font-medium sm:px-5">By warehouse</h2>
+              <ul>
+                {places.map((w) => (
+                  <li key={w.name} className="flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm last:border-0 sm:px-5">
+                    <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                    <span className="font-mono text-[13px] tabular-nums">{cans(w.cans)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+
+          <section className="card mt-6 overflow-hidden">
+            <h2 className="border-b border-line px-4 py-3 text-sm font-medium sm:px-5">
+              Every stock line <span className="font-normal text-muted">· {cans(total)} cans · first to ship at the top</span>
+            </h2>
+            {shelf.length === 0 ? (
+              null
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead className="border-b border-line bg-raised text-xs text-muted">
+                    <tr>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Flavour</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Batch</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Made</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Best before</th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
+                      <th scope="col" className="px-4 py-2.5 text-right font-medium">Cans left</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shelf.map((i) => {
+                      const cls = i.cls;
+                      const left = i.expiry_date ? daysBetween(today, i.expiry_date) : 0;
+                      return (
+                        <tr key={i.id} className="relative border-b border-line last:border-0 hover:bg-raised">
+                          <td className="px-4 py-2.5">
+                            <span className="flex items-center gap-2">
+                              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full border border-line" style={{ background: i.product?.color_bg }} />
+                              <Link href={adminHref(base, `/purchases/orders/${i.lot.id}`)} className="font-medium after:absolute after:inset-0 after:content-['']">
+                                {i.product?.name}
+                              </Link>
+                              <span className="font-mono text-xs text-muted">{i.lot.code}</span>
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-[13px]">{i.batch?.code ?? "–"}</td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-[13px] text-muted">{fmtDay(i.mfg_date)}</td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-[13px]">
+                            {fmtDay(i.expiry_date)} <span className="text-muted">· {left > 0 ? `${left} days` : "past"}</span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <span className={CLASS_BADGE[cls]}>{i.sampling_only && cls === "sampling" ? "Returned · sampling" : CLASS_LABEL[cls]}</span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono text-[13px] tabular-nums">{cans(i.cans_left)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
       )}
     </>
   );

@@ -30,5 +30,7 @@ export async function GET(request: NextRequest) {
     await supabase.auth.signOut();
     return new NextResponse("Not found\n", { status: 404 });
   }
+  // Shown as "Last login" in Settings. A failure here must not block sign-in.
+  await supabase.rpc("touch_login").then(() => null, () => null);
   return to("");
 }

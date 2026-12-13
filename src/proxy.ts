@@ -47,6 +47,9 @@ export async function proxy(request: NextRequest) {
   const base = onAdminHost ? "" : "/admin";
   const headers = new Headers(request.headers);
   headers.set("x-admin-base", base);
+  // The portal path being asked for, without the prefix: "/", "/items/abc".
+  // Set here (never taken from the request) so the access check can trust it.
+  headers.set("x-admin-path", path.slice("/admin".length) || "/");
 
   const respond = () => {
     if (!onAdminHost) return NextResponse.next({ request: { headers } });

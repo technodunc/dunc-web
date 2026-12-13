@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { FormState } from "@/app/admin/actions";
-import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
+import { adminBase, adminHref, requireEdit } from "@/lib/admin/auth";
 import { createClient } from "@/lib/supabase/server";
 
 // Writes for the expense manager. Each action re-checks that the caller is
@@ -42,7 +42,7 @@ const expenseSchema = z.object({
 });
 
 export async function saveExpense(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("expenses");
   const parsed = expenseSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) {
     return { error: "Some fields need attention.", fields: fieldErrors(parsed.error) };
@@ -75,7 +75,7 @@ export async function saveExpense(id: string | null, _prev: FormState, form: For
   }
   // Keep the name for next time. Already saved (23505) is fine.
   if (v.save_vendor && v.party) {
-    const saved = await supabase.from("expense_vendors").insert({ name: v.party });
+    const saved = await supabase.from("vendors").insert({ name: v.party });
     if (saved.error && saved.error.code !== "23505") console.error("saving vendor failed:", saved.error.message);
   }
   // A replaced or removed receipt is deleted from storage.
@@ -86,7 +86,7 @@ export async function saveExpense(id: string | null, _prev: FormState, form: For
 }
 
 export async function deleteExpense(id: string) {
-  await requireAdmin();
+  await requireEdit("expenses");
   const supabase = await createClient();
   const { data } = await supabase.from("expenses").select("receipt_path").eq("id", id).maybeSingle();
   const { error } = await supabase.from("expenses").delete().eq("id", id);
@@ -101,7 +101,7 @@ const categorySchema = z.object({
 });
 
 export async function saveCategory(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("expenses");
   const parsed = categorySchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const supabase = await createClient();
@@ -121,43 +121,10 @@ export async function saveCategory(id: string | null, _prev: FormState, form: Fo
 
 /** Transactions in a deleted category stay, with no category. */
 export async function deleteCategory(id: string) {
-  await requireAdmin();
+  await requireEdit("expenses");
   const supabase = await createClient();
   const { error } = await supabase.from("expense_categories").delete().eq("id", id);
   if (error) console.error("deleteCategory failed:", error.message);
   refresh();
 }
 
-const vendorSchema = z.object({
-  name: z.string().trim().min(1, "Enter a name.").max(80, "Keep the name under 80 characters."),
-  details: z.string().trim().max(200, "Keep the details under 200 characters."),
-});
-
-export async function saveVendor(id: string | null, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
-  const parsed = vendorSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
-  const row = { name: parsed.data.name, details: parsed.data.details || null };
-  const supabase = await createClient();
-  const { error } = id
-    ? await supabase.from("expense_vendors").update(row).eq("id", id)
-    : await supabase.from("expense_vendors").insert(row);
-  if (error) {
-    if (error.code === "23505") {
-      return { error: "That vendor is already saved.", fields: { name: "Already in the list." } };
-    }
-    console.error("saveVendor failed:", error.message);
-    return { error: "The vendor could not be saved. Try again." };
-  }
-  refresh();
-  return { ok: true };
-}
-
-/** Transactions keep the name they were saved with. */
-export async function deleteVendor(id: string) {
-  await requireAdmin();
-  const supabase = await createClient();
-  const { error } = await supabase.from("expense_vendors").delete().eq("id", id);
-  if (error) console.error("deleteVendor failed:", error.message);
-  refresh();
-}

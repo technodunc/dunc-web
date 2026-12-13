@@ -3,7 +3,7 @@
 import { refresh, revalidateTag } from "next/cache";
 import { z } from "zod";
 import type { FormState } from "@/app/admin/actions";
-import { adminBase, adminHref, requireAdmin } from "@/lib/admin/auth";
+import { adminBase, adminHref, requireEdit } from "@/lib/admin/auth";
 import { FREE_CHANNELS, type InvoiceLine, type InvoiceSnapshot, amountInWords, round2, sameState } from "@/lib/admin/sales";
 import { TAGS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
@@ -37,7 +37,7 @@ const orderHead = z.object({
 
 /** Fields per flavour: cans_<product id> and price_<product id> (per can, before GST). */
 export async function createOrder(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const head = orderHead.safeParse(Object.fromEntries(form));
   if (!head.success) return { error: "Check the highlighted fields.", fields: fieldErrors(head.error) };
   const v = head.data;
@@ -46,7 +46,7 @@ export async function createOrder(_prev: FormState, form: FormData): Promise<For
   const supabase = await createClient();
   const [{ data: customer }, { data: products }] = await Promise.all([
     supabase.from("customers").select("id, name, contact_name, email, phone, gstin, line1, line2, city, state, pincode").eq("id", v.customer_id).maybeSingle(),
-    supabase.from("products").select("id, name, sku, hsn_code, gst_percent, mrp"),
+    supabase.from("items").select("id, name, sku, hsn_code, gst_percent, mrp"),
   ]);
   if (!customer) return { error: "Choose a customer.", fields: { customer_id: "Choose a customer." } };
 
@@ -133,7 +133,7 @@ export async function createOrder(_prev: FormState, form: FormData): Promise<For
 
 /** Takes the cans out of stock, earliest best-before first. */
 export async function confirmOrder(id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const supabase = await createClient();
   const { error } = await supabase.rpc("confirm_order", { p_order: id });
   if (error) {
@@ -146,7 +146,7 @@ export async function confirmOrder(id: string): Promise<FormState> {
 }
 
 export async function cancelOrder(id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancel_order", { p_order: id });
   if (error) {
@@ -160,7 +160,7 @@ export async function cancelOrder(id: string): Promise<FormState> {
 
 /** confirmed -> dispatched -> delivered. The tracking note is optional. */
 export async function moveOrder(id: string, to: "dispatched" | "delivered", _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const note = String(form.get("tracking_note") ?? "").trim().slice(0, 300);
   const supabase = await createClient();
   const now = new Date().toISOString();
@@ -186,7 +186,7 @@ const paymentSchema = z.object({
 });
 
 export async function recordPayment(orderId: string, _prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const parsed = paymentSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "Check the highlighted fields.", fields: fieldErrors(parsed.error) };
   const v = parsed.data;
@@ -226,13 +226,13 @@ type Movement = { order_item_id: string; cans: number; lot_item: { expiry_date: 
 
 /** Freezes everything the PDF prints, takes the next number in the series and saves the document. */
 export async function issueInvoice(orderId: string, kind: "tax_invoice" | "quotation"): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   if (!uuid.test(orderId)) return { error: "Order not found." };
   const supabase = await createClient();
   const [{ data: order }, { data: setting }] = await Promise.all([
     supabase
       .from("orders")
-      .select("id, number, channel, status, bill_to, ship_to, delivery, total, order_items(id, description, cans, unit_price, mrp, hsn_code, gst_percent, taxable, tax, total, product:products(sku))")
+      .select("id, number, channel, status, bill_to, ship_to, delivery, total, order_items(id, description, cans, unit_price, mrp, hsn_code, gst_percent, taxable, tax, total, product:items(sku))")
       .eq("id", orderId)
       .maybeSingle(),
     supabase.from("app_settings").select("value").eq("key", "company").maybeSingle(),
@@ -341,7 +341,7 @@ export async function issueInvoice(orderId: string, kind: "tax_invoice" | "quota
 }
 
 export async function cancelInvoice(id: string): Promise<FormState> {
-  await requireAdmin();
+  await requireEdit("sales");
   const supabase = await createClient();
   const { error } = await supabase.from("invoices").update({ status: "cancelled" }).eq("id", id).eq("status", "issued");
   if (error) {
