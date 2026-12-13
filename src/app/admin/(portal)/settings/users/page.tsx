@@ -1,4 +1,4 @@
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, Pencil, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { AccessMatrix } from "@/components/admin/AccessMatrix";
 import { Avatar, photoUrl } from "@/components/admin/Avatar";
@@ -96,17 +96,9 @@ export default async function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users and access" description="Everyone with an account. Open a row to set the role and what the person may view and edit." />
+      <PageHeader title="Users and access" description="Everyone who has signed in. A new person signs in once with Google and appears here as a customer. Open their row, then use Edit to make them an admin and set what they may view and edit." />
 
-      <section className="card p-4 sm:p-5">
-        <h2 className="text-sm font-medium">Change a role by email</h2>
-        <p className="mb-4 mt-0.5 text-[13px] text-muted">
-          Works before the person has signed in. A new admin starts with no access: open their row and tick the modules they need.
-        </p>
-        <RoleForm />
-      </section>
-
-      <section className="card mt-6 overflow-hidden">
+      <section className="card overflow-hidden">
         <h2 className="border-b border-line px-4 py-3 text-sm font-medium sm:px-5">
           All users <span className="font-normal text-muted">· {all.length + invited.length}</span>
         </h2>
@@ -141,7 +133,9 @@ export default async function UsersPage() {
                   </summary>
 
                   <div className="space-y-6 border-t border-line bg-bg px-4 py-5 sm:px-5">
-                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-5">
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                      <Detail label="Name">{name}</Detail>
+                      <Detail label="Email">{u.email}</Detail>
                       <Detail label="Phone">{u.phone || "Not given"}</Detail>
                       <Detail label="Date added">{fmtDate(u.created_at)}</Detail>
                       <Detail label="Last login">{u.last_login_at ? fmtDateTime(u.last_login_at) : "Not recorded yet"}</Detail>
@@ -149,11 +143,29 @@ export default async function UsersPage() {
                       <Detail label="Total spent">{ordersReady ? inr(spent) : "–"}</Detail>
                     </dl>
 
-                    {u.role === "superadmin" ? (
-                      <p className="text-[13px] text-muted">The superadmin role cannot be changed.</p>
-                    ) : (
-                      <RoleForm email={u.email} role={u.role} />
-                    )}
+                    <div>
+                      <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Role</h3>
+                      {u.role === "superadmin" ? (
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <RoleBadge role={u.role} />
+                          <p className="text-[13px] text-muted">Permanent. The superadmin role cannot be changed or given to another person.</p>
+                        </div>
+                      ) : (
+                        <details className="group/role">
+                          <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 [&::-webkit-details-marker]:hidden">
+                            <RoleBadge role={u.role} />
+                            <span className="btn btn-sm">
+                              <Pencil size={14} aria-hidden />
+                              <span className="group-open/role:hidden">Edit</span>
+                              <span className="hidden group-open/role:inline">Close</span>
+                            </span>
+                          </summary>
+                          <div className="mt-3">
+                            <RoleForm email={u.email} role={u.role} />
+                          </div>
+                        </details>
+                      )}
+                    </div>
 
                     {u.role !== "customer" && (
                       <div>

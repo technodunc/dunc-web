@@ -9,6 +9,7 @@ import {
   CircleUser,
   ClipboardList,
   Contact,
+  CupSoda,
   Download,
   FileText,
   FlaskConical,
@@ -65,6 +66,12 @@ const SECTIONS: Section[] = [
     icon: ClipboardList,
     children: [
       {
+        path: "/purchases/vendors",
+        label: "Vendors",
+        icon: Handshake,
+        module: "purchases",
+      },
+      {
         path: "/purchases",
         label: "Purchase orders",
         icon: PackageOpen,
@@ -77,9 +84,9 @@ const SECTIONS: Section[] = [
         module: "purchases",
       },
       {
-        path: "/purchases/vendors",
-        label: "Vendors",
-        icon: Handshake,
+        path: "/purchases/orders",
+        label: "Cans",
+        icon: CupSoda,
         module: "purchases",
       },
     ],

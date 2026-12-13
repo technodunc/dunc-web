@@ -165,14 +165,6 @@ export function ProfileForm({
                   </button>
                 )}
               </div>
-              <p className="field-hint">
-                {photo
-                  ? "Your own photo."
-                  : googlePhoto
-                    ? "This is the photo of your Google account."
-                    : "No photo yet."}{" "}
-                WebP, PNG or JPG. You crop it to a square in the next step.
-              </p>
               {errors?.avatar_path && (
                 <p role="alert" className="field-error">
                   {errors.avatar_path}

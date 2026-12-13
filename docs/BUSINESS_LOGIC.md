@@ -327,7 +327,7 @@ The sidebar shows the modules in this sequence:
 |---|---|
 | Dashboard | Figures for a period, stock, expiry, pending tasks, recent activity, quick actions. |
 | Items | The items that DUNC stocks and sells. |
-| Purchases | Purchase orders for cans, sleeve purchase orders, vendors. |
+| Purchases | Four screens, in this order: Vendors, Purchase orders (all orders, cans and sleeves), Sleeves, Cans. The Sleeves and Cans screens show the work in order: add or order, follow the order, see the stock. |
 | Batches | Batch ID and description. Trace of a batch. |
 | Inventory | Usable stock, the pipeline board and B2B returns. |
 | Sales | Orders (D2C and B2B), invoices, customers, exports. |
@@ -343,6 +343,9 @@ The sidebar shows the modules in this sequence:
 - Only an admin or a superadmin can open the admin portal.
 - A superadmin can view and edit all modules.
 - Only a superadmin can open Users and access, change a role and change access.
+- The superadmin role is permanent. No person can change it, remove it or give it to a different person. The database refuses the change.
+- A new person signs in one time with Google. The person then shows in Users and access as a customer.
+- To change a role, the superadmin opens the row of the person and selects Edit. The row also shows the name, email, phone, date added and last login.
 
 ### 13.3 Access for each module
 
@@ -470,3 +473,6 @@ These rules apply to each form in the portal.
 | 2026-12-13 | Portal changed to 11 modules. Products are now items. A lot is now a purchase order for cans. Added sleeve purchase orders, reorder suggestions, access for each module, Docs and the dashboard figures. |
 | 2026-12-13 | Forms: added steps, groups, the mandatory-field mark, the Save lock and the rule that a failed save keeps the values. Profile photo: Google photo is the default, with upload and square crop. |
 | 2026-12-13 | Profile photo: the database keeps the Google photo of each user (migration 0008), and the Users and access screen shows the photo of each person. |
+| 2026-12-13 | Purchases: added the Cans screen. The menu order is Vendors, Purchase orders, Sleeves, Cans. The Sleeves screen shows its parts as numbered steps. |
+| 2026-12-13 | Returns: the person adds one line for each flavour that came back, instead of a fixed row for each flavour. Purchase orders: one Add button, a search box and a fold of filters. |
+| 2026-12-13 | Users: the role is changed with Edit in the row of the person. The form that changed a role by email is removed. Can orders and sales orders: the person adds one line for each flavour. |

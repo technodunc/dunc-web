@@ -11,12 +11,16 @@ import {
   type MasterKind,
 } from "@/app/admin/master-actions";
 import { Missing, Req, useFormGuard } from "./form-guard";
+import { LineItems, type LinesDef } from "./LineItems";
 import { FormSection, Stepper } from "./Steps";
 
 export type FieldDef = {
   name: string;
   label: string;
-  type?: "text" | "number" | "date" | "select" | "checkbox" | "textarea";
+  type?:
+    "text" | "number" | "date" | "select" | "checkbox" | "textarea" | "lines";
+  /** For type "lines": rows the person adds one at a time. */
+  lines?: LinesDef;
   placeholder?: string;
   hint?: string;
   /** Width out of 12 columns from the sm breakpoint up. */
@@ -114,6 +118,12 @@ function FieldGrid({
               : undefined,
           required: f.required || undefined,
         };
+        if (f.type === "lines" && f.lines)
+          return (
+            <div key={f.name} className="min-w-0 sm:col-span-12">
+              <LineItems def={f.lines} errors={errors} />
+            </div>
+          );
         return (
           <div key={f.name} className={`min-w-0 ${SPAN[f.span ?? 6]}`}>
             {f.type === "checkbox" ? (
@@ -261,7 +271,9 @@ export function ActionForm({
           steps={groups.map((g) => ({
             title: g.title ?? "Details",
             hint: g.hint,
-            names: g.fields.map((f) => f.name),
+            names: g.fields.flatMap((f) =>
+              f.lines ? f.lines.items.flatMap((i) => f.lines!.fields.map((l) => `${l.prefix}_${i.value}`)) : [f.name],
+            ),
             body: (
               <FieldGrid
                 fields={g.fields}

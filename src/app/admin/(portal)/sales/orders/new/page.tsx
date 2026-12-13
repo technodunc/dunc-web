@@ -40,27 +40,35 @@ export default async function NewOrder() {
       hint: "Add new ones under Sales, Customers.",
     },
     { name: "warehouse_id", required: true, section: "Order", label: "Ships from", type: "select", span: 4, options: (warehouses ?? []).map((w) => ({ value: w.id, label: w.name })) },
-    ...(products ?? []).flatMap((p): FieldDef[] => {
-      const s = pipeline.byProduct[p.id] ?? { sellable: 0, sampling: 0 };
-      return [
-        {
-          name: `cans_${p.id}`, section: "Items", sectionHint: "Fill only the flavours in this order. Leave the others empty.",
-          label: `${p.name}: cans`,
-          type: "number",
-          span: 6,
-          placeholder: "0",
-          hint: `${s.sellable.toLocaleString("en-IN")} to sell${s.sampling ? ` · ${s.sampling.toLocaleString("en-IN")} sampling only` : ""} · a box is 24`,
-        },
-        {
-          name: `price_${p.id}`, section: "Items",
-          label: "Price per can, before GST (₹)",
-          type: "number",
-          span: 6,
-          placeholder: "0.00",
-          hint: `MRP ₹${Number(p.mrp)} · GST ${Number(p.gst_percent)}% is added. Ignored for sampling and replacement.`,
-        },
-      ];
-    }),
+    {
+      name: "lines",
+      section: "Items",
+      sectionHint: "Add one line for each flavour in this order.",
+      label: "Items",
+      type: "lines",
+      lines: {
+        items: (products ?? []).map((p) => ({ value: p.id, label: p.name })),
+        itemLabel: "Flavour",
+        itemSpan: 4,
+        addLabel: "Add a flavour",
+        fields: [
+          { prefix: "cans", label: "Cans", type: "number", placeholder: "0", span: 3 },
+          { prefix: "price", label: "Price per can, before GST (₹)", type: "number", placeholder: "0.00", span: 5 },
+        ],
+        hints: Object.fromEntries(
+          (products ?? []).map((p) => {
+            const s = pipeline.byProduct[p.id] ?? { sellable: 0, sampling: 0 };
+            return [
+              p.id,
+              {
+                cans: `${s.sellable.toLocaleString("en-IN")} to sell${s.sampling ? ` · ${s.sampling.toLocaleString("en-IN")} sampling only` : ""} · a box is 24`,
+                price: `MRP ₹${Number(p.mrp)} · GST ${Number(p.gst_percent)}% is added. Ignored for sampling and replacement.`,
+              },
+            ];
+          }),
+        ),
+      },
+    },
     { name: "delivery", section: "Delivery and note", label: "Delivery charge (₹)", type: "number", span: 4, defaultValue: 0 },
     { name: "notes", section: "Delivery and note", label: "Note", span: 8, placeholder: "PO number, who asked, anything agreed" },
     { name: "ship_name", section: "Ship to", sectionHint: "Only for a delivery address that is not the billing address. Leave all of these empty to ship to the billing address.", label: "Name at the delivery address", span: 6 },

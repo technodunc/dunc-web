@@ -31,11 +31,24 @@ export default async function ReceiveReturn() {
     },
     { name: "warehouse_id", required: true, section: "Return", label: "Received at", type: "select", span: 4, options: (warehouses ?? []).map((w) => ({ value: w.id, label: w.name })) },
     { name: "received_at", required: true, section: "Return", label: "Received on", type: "date", span: 3, defaultValue: todayIST() },
-    ...(products ?? []).flatMap((p): FieldDef[] => [
-      { name: `cans_${p.id}`, section: "Cans returned", sectionHint: "Fill only the flavours that came back. Read the batch and date from the cans.", label: `${p.name}: cans returned`, type: "number", span: 4, placeholder: "0" },
-      { name: `batch_${p.id}`, section: "Cans returned", label: "Batch on the cans", type: "select", span: 4, options: batchOptions },
-      { name: `mfg_${p.id}`, section: "Cans returned", label: "Manufacturing date on the cans", type: "date", span: 4 },
-    ]),
+    {
+      name: "returned",
+      section: "Cans returned",
+      sectionHint: "Add one line for each flavour that came back. Read the batch and date from the cans.",
+      label: "Cans returned",
+      type: "lines",
+      lines: {
+        items: (products ?? []).map((p) => ({ value: p.id, label: p.name })),
+        itemLabel: "Flavour",
+        itemSpan: 3,
+        addLabel: "Add a flavour",
+        fields: [
+          { prefix: "cans", label: "Cans", type: "number", placeholder: "0", span: 2 },
+          { prefix: "batch", label: "Batch on the cans", type: "select", options: batchOptions, span: 4 },
+          { prefix: "mfg", label: "Made on", type: "date", span: 3 },
+        ],
+      },
+    },
     { name: "note", section: "Reason", label: "Note", span: 12, placeholder: "Why it came back" },
   ];
 
