@@ -476,3 +476,4 @@ These rules apply to each form in the portal.
 | 2026-12-13 | Purchases: added the Cans screen. The menu order is Vendors, Purchase orders, Sleeves, Cans. The Sleeves screen shows its parts as numbered steps. |
 | 2026-12-13 | Returns: the person adds one line for each flavour that came back, instead of a fixed row for each flavour. Purchase orders: one Add button, a search box and a fold of filters. |
 | 2026-12-13 | Users: the role is changed with Edit in the row of the person. The form that changed a role by email is removed. Can orders and sales orders: the person adds one line for each flavour. |
+| 2026-12-14 | Admin portal: a switch changes between light mode and dark mode. The switch is at the top of the navigation, at the top of Settings and at the top of My profile. The choice is kept on the device for one year. If no choice is made, the portal uses the mode of the device. |

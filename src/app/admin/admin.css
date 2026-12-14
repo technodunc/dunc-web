@@ -33,7 +33,8 @@
   --a-line-strong: #d4d4d4;
   --a-fg: #171717;
   --a-muted: #666666;
-  --a-faint: #8f8f8f;
+  /* 4.6:1 or more on the three light surfaces: it is used for placeholder text. */
+  --a-faint: #6e6e6e;
   --a-accent: #0068d6;
   --a-danger: #cb2a2f;
   --a-danger-soft: #fdecec;
@@ -42,8 +43,10 @@
   --a-warn: #a35200;
   --a-warn-soft: #fff4e0;
 }
+/* Dark: the device asks for it and the person did not choose light,
+   or the person chose dark with the switch. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --a-bg: #000000;
     --a-surface: #0a0a0a;
     --a-raised: #171717;
@@ -61,7 +64,30 @@
     --a-warn-soft: #341c00;
   }
 }
+:root[data-theme="dark"] {
+  --a-bg: #000000;
+  --a-surface: #0a0a0a;
+  --a-raised: #171717;
+  --a-line: #242424;
+  --a-line-strong: #3d3d3d;
+  --a-fg: #ededed;
+  --a-muted: #a1a1a1;
+  --a-faint: #7d7d7d;
+  --a-accent: #52a8ff;
+  --a-danger: #ff6166;
+  --a-danger-soft: #3c1618;
+  --a-success: #62c073;
+  --a-success-soft: #0f2e18;
+  --a-warn: #ffb224;
+  --a-warn-soft: #341c00;
+}
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
 html {
   background: var(--a-bg);
   color: var(--a-fg);
@@ -484,12 +510,68 @@ select.input {
   --viz-other: #a3a3a3;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --viz-1: #338ced;
     --viz-2: #e76624;
     --viz-3: #00a888;
     --viz-4: #d28e05;
     --viz-5: #e24d8b;
     --viz-other: #5c5c5c;
+  }
+}
+:root[data-theme="dark"] {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-5: #e24d8b;
+  --viz-other: #5c5c5c;
+}
+
+/* Light and dark switch. */
+.theme-switch {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-raised);
+  cursor: pointer;
+}
+.theme-switch:hover {
+  border-color: var(--a-muted);
+}
+.theme-switch:focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+/* A larger touch area than the 22px track. */
+.theme-switch::after {
+  content: "";
+  position: absolute;
+  inset: -9px -4px;
+}
+.theme-switch-thumb {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  display: flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--a-fg);
+  color: var(--a-bg);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.theme-switch[aria-checked="true"] .theme-switch-thumb {
+  transform: translateX(18px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch-thumb {
+    transition: none;
   }
 }

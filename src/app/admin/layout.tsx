@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { Toaster } from "sonner";
+import { cookies } from "next/headers";
+import { ThemeToaster } from "@/components/admin/ThemeToggle";
+import { THEME_COOKIE } from "@/lib/admin/theme";
 import "./admin.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-geist" });
@@ -21,12 +23,15 @@ export const viewport: Viewport = {
 
 // Root layout for the admin portal. The storefront has its own root layout
 // in src/app/(site), so neither loads the other's styles or scripts.
-export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminRootLayout({ children }: { children: React.ReactNode }) {
+  // The switch saves "light" or "dark". Any other value means: follow the device.
+  const saved = (await cookies()).get(THEME_COOKIE)?.value;
+  const theme = saved === "light" || saved === "dark" ? saved : undefined;
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" data-theme={theme} className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-dvh bg-bg text-fg">
         {children}
-        <Toaster position="top-right" theme="system" richColors closeButton />
+        <ThemeToaster />
       </body>
     </html>
   );

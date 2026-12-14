@@ -3,6 +3,7 @@ import { sendTestEmail } from "@/app/admin/email-actions";
 import { emailReady } from "@/lib/admin/alert-email";
 import { saveSettings } from "@/app/admin/master-actions";
 import { ActionButton, ActionForm, type FieldDef } from "@/components/admin/MasterForm";
+import { ThemeSetting } from "@/components/admin/ThemeToggle";
 import { PageHeader } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/admin/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -45,6 +46,7 @@ export default async function Settings() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="Settings" description="Company details printed on invoices, and when the portal raises an alert." />
+      <ThemeSetting />
       {error ? (
         <p role="alert" className="card border-danger px-4 py-3 text-sm text-danger">
           Settings could not be loaded: {error.message}

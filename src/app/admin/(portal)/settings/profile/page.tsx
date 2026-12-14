@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProfileForm, type Profile } from "@/components/admin/ProfileForm";
+import { ThemeSetting } from "@/components/admin/ThemeToggle";
 import { PageHeader, fmtDate, fmtDateTime } from "@/components/admin/ui";
 import { MODULES } from "@/lib/admin/access";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -34,6 +35,7 @@ export default async function ProfilePage() {
   return (
     <div className="max-w-3xl">
       <PageHeader title="My profile" description="Your photo and name are shown to the other people who use this portal." />
+      <ThemeSetting />
 
       <section className="card p-4 sm:p-5">
         <ProfileForm profile={profile} googlePhoto={admin.googlePhoto} />
