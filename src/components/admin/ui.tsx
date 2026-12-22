@@ -19,26 +19,44 @@ export function PageHeader({
         )}
       </div>
       {children && (
-        <div className="flex shrink-0 items-center gap-2">{children}</div>
+        <div data-tour="actions" className="flex shrink-0 items-center gap-2">{children}</div>
       )}
     </div>
   );
 }
 
-/** What a list shows when it has nothing in it. */
+/** What a list shows when it has nothing in it: what the screen is for, the
+    steps to fill it, and one button for the first step. */
 export function Empty({
   title,
   body,
+  steps,
   action,
 }: {
   title: string;
   body: string;
+  steps?: string[];
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="card flex flex-col items-center px-6 py-14 text-center">
+    <div className="card flex flex-col items-center px-6 py-12 text-center">
       <p className="font-medium">{title}</p>
       <p className="mt-1 max-w-sm text-sm text-muted">{body}</p>
+      {steps && (
+        <ol className="empty-steps">
+          {steps.map((s, i) => (
+            <li key={s}>
+              <span className="steps-dot" aria-hidden>
+                {i + 1}
+              </span>
+              <span className="pt-0.5">
+                <span className="sr-only">Step {i + 1}: </span>
+                {s}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
       {action && (
         <Link href={action.href} className="btn btn-primary mt-5">
           {action.label}

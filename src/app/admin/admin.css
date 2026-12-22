@@ -575,3 +575,50 @@ select.input {
     transition: none;
   }
 }
+
+/* Guided tour: a highlight on one part of the screen and a note next to it. */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.tour-dim {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+}
+.tour-spot {
+  position: fixed;
+  border: 2px solid var(--a-accent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.tour-card {
+  position: fixed;
+  width: min(22rem, calc(100vw - 1.5rem));
+  border: 1px solid var(--a-line-strong);
+  border-radius: 10px;
+  background: var(--a-surface);
+  color: var(--a-fg);
+  padding: 0.875rem 1rem 1rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.28);
+}
+
+/* Numbered steps inside an empty list. */
+.empty-steps {
+  margin-top: 1.25rem;
+  display: grid;
+  gap: 0.625rem;
+  text-align: left;
+  max-width: 26rem;
+}
+.empty-steps li {
+  display: flex;
+  gap: 0.625rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--a-muted);
+}
+.empty-steps li[data-done="true"] {
+  color: var(--a-fg);
+}

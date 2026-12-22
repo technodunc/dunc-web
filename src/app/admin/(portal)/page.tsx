@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowRight, ArrowUpRight, FilePlus2, HandCoins, Handshake, PackagePlus, ReceiptText, UserPlus } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Check, FilePlus2, HandCoins, Handshake, PackagePlus, ReceiptText, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SalesLine } from "@/components/admin/Charts";
@@ -48,6 +48,24 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const [d, suggestions] = await Promise.all([loadDashboard(supabase, { days, warehouse, channel, item }), reorderSuggestions(supabase)]);
   const { kpis, inventory, expiry, tasks } = d;
   const href = (path: string) => adminHref(base, path);
+
+  // First-run list: what to add, in order, before the portal is useful.
+  const count = { count: "exact" as const, head: true };
+  const [nWarehouses, nItems, nVendors, nSleeves, nLots, nOrders] = (
+    await Promise.all(
+      (["warehouses", "items", "vendors", "sleeves", "lots", "orders"] as const).map((t) => supabase.from(t).select("id", count)),
+    )
+  ).map((r) => r.count ?? 0);
+  const setup = [
+    { done: nWarehouses > 0, label: "Add a warehouse", note: "Where cans arrive and ship from.", to: "/distribution" },
+    { done: nItems > 0, label: "Add your items", note: "One item for each flavour.", to: "/items/new" },
+    { done: nVendors > 0, label: "Add your vendors", note: "The manufacturer and the sleeve printer.", to: "/purchases/vendors" },
+    { done: nSleeves > 0, label: "Add and order sleeves", note: "One sleeve is used for each can.", to: "/purchases/sleeves" },
+    { done: nLots > 0, label: "Raise a purchase order for cans", note: "Mark it done when the cans arrive.", to: "/purchases/orders/new" },
+    { done: nOrders > 0, label: "Enter your first sales order", note: "Add the customer first.", to: "/sales/orders/new" },
+  ];
+  const setupLeft = setup.filter((x) => !x.done).length;
+  const setupNext = setup.findIndex((x) => !x.done);
   const can = admin.access;
 
   const cards = [
@@ -86,6 +104,40 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title={admin.firstName ? `Hello, ${admin.firstName}` : "Dashboard"} description={`${fmtDay(d.start)} to ${fmtDay(d.today)}`} />
+
+      {setupLeft > 0 && (
+        <section className="card mb-6 p-4 sm:p-5" aria-labelledby="setup-h">
+          <h2 id="setup-h" className="text-sm font-medium">
+            Set up DUNC <span className="font-normal text-muted">· {setup.length - setupLeft} of {setup.length} done</span>
+          </h2>
+          <p className="mt-0.5 text-[13px] text-muted">Do these steps in order. Each step is ticked when it is done.</p>
+          <ol className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+            {setup.map((x, i) => (
+              <li key={x.label} className="flex items-start gap-3">
+                <span className={`steps-dot mt-0.5 ${x.done ? "border-success! bg-success-soft text-success" : i === setupNext ? "border-fg! bg-fg text-bg" : "text-muted"}`} aria-hidden>
+                  {x.done ? <Check size={12} /> : i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="sr-only">{x.done ? "Done: " : `Step ${i + 1}: `}</span>
+                  {x.done ? (
+                    <span className="text-sm text-muted">{x.label}</span>
+                  ) : (
+                    <Link href={href(x.to)} className="text-sm font-medium underline-offset-2 hover:underline">
+                      {x.label}
+                    </Link>
+                  )}
+                  <span className="block text-[13px] text-muted">{x.note}</span>
+                </span>
+                {i === setupNext && (
+                  <Link href={href(x.to)} className="btn btn-primary btn-sm shrink-0">
+                    Start
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
         <div>

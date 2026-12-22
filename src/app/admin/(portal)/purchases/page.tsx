@@ -147,6 +147,7 @@ export default async function PurchaseOrders() {
         <Empty
           title="No purchase orders yet"
           body="Raise the first one for the cans you are ordering from the manufacturer. Mark it done when the cans arrive, and they enter stock."
+          steps={["Add a warehouse, your items and your vendors first.", "Raise a purchase order for cans or for sleeves.", "Mark the order done when the goods arrive. They then go into stock."]}
           action={
             admin.access.purchases.edit
               ? {

@@ -43,6 +43,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DuncLogo } from "@/components/DuncLogo";
 import { ThemeToggle } from "./ThemeToggle";
+import { TourButton, TourHost } from "./Tour";
 import type { ModuleKey } from "@/lib/admin/access";
 
 // `module` decides who sees a link: only admins with view access to it.
@@ -471,6 +472,7 @@ export function AdminNav({
 
   return (
     <>
+      <TourHost base={base} />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-line bg-surface md:flex">
         <div className="flex h-14 items-center gap-2 border-b border-line pl-5 pr-3">
@@ -478,6 +480,7 @@ export function AdminNav({
           <span className="badge">Admin</span>
           <span className="flex-1" />
           <ThemeToggle className="mr-1" />
+          <TourButton base={base} />
           {bell(16)}
         </div>
         <nav aria-label="Admin" className="flex-1 overflow-y-auto p-3">
@@ -494,6 +497,7 @@ export function AdminNav({
         </div>
         <div className="flex items-center gap-2">
           <ThemeToggle />
+          <TourButton base={base} />
           {bell(18)}
         </div>
       </header>

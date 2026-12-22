@@ -59,6 +59,7 @@ export default async function Products() {
         <Empty
           title="No items yet"
           body="Add your first item with a photo and its item ID. It appears on the shop once you publish it."
+          steps={["Select New item and give the name, item ID, price and photo.", "Publish the item to show it on the shop.", "Add its packs under Online Store, Listings."]}
           action={{ href: adminHref(base, "/items/new"), label: "New item" }}
         />
       ) : (

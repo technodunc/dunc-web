@@ -28,7 +28,7 @@ export default async function Invoices() {
           Invoices could not be loaded: {error.message}
         </p>
       ) : rows.length === 0 ? (
-        <Empty title="No documents yet" body="Open an order, confirm it, then press Issue tax invoice." action={{ href: adminHref(base, "/sales"), label: "Go to orders" }} />
+        <Empty title="No documents yet" body="Open an order, confirm it, then press Issue tax invoice." steps={["Open an order under Sales, Orders.", "Confirm the order.", "Select Issue tax invoice. The invoice shows here."]} action={{ href: adminHref(base, "/sales"), label: "Go to orders" }} />
       ) : (
         <div className="card overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">

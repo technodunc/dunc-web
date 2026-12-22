@@ -72,6 +72,7 @@ export default async function Stock() {
         <Empty
           title="No stock yet"
           body="Stock appears here when a purchase order for cans is marked done."
+          steps={["Raise a purchase order for cans.", "When the cans arrive, open the order and enter the batch ID and manufacturing date.", "Mark the order done. The cans show here."]}
           action={{ href: adminHref(base, "/purchases"), label: "Open purchase orders" }}
         />
       ) : (

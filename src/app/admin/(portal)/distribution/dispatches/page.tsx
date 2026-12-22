@@ -70,7 +70,7 @@ export default async function Dispatches() {
           Dispatches could not be loaded: {error.message}
         </p>
       ) : rows.length === 0 ? (
-        <Empty title="No dispatches yet" body="A confirmed order appears here until it is delivered." />
+        <Empty title="No dispatches yet" body="A confirmed order appears here until it is delivered." steps={["Confirm an order under Sales, Orders.", "Mark it dispatched when the cans leave the warehouse.", "Mark it delivered when the customer has the cans."]} />
       ) : (
         <div className="space-y-6">
           {GROUPS.map((g) => {

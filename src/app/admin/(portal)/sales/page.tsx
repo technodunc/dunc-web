@@ -78,6 +78,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<R
         <Empty
           title={channel || status ? "No orders match" : "No orders yet"}
           body="Website orders appear here when a customer pays. Enter WhatsApp, B2B, sampling and replacement orders yourself."
+          steps={["Add the customer under Sales, Customers.", "Select New order and add a line for each flavour.", "Confirm the order, then issue the invoice and dispatch it."]}
           action={{ href: newHref, label: "New order" }}
         />
       ) : (

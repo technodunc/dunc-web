@@ -160,7 +160,7 @@ export default async function Expenses({
               filtered ? (
                 <Empty title="Nothing matches" body="No transaction fits these filters. Widen the dates or amounts, or clear the filters." action={{ href, label: "Clear filters" }} />
               ) : (
-                <Empty title="No transactions yet" body="Record the first payment or receipt. Attach the bill so it is easy to find later." action={{ href: newHref, label: "New transaction" }} />
+                <Empty title="No transactions yet" body="Record the first payment or receipt. Attach the bill so it is easy to find later." steps={["Select New transaction.", "Give the name, amount and date, and choose a category.", "Attach the bill and save."]} action={{ href: newHref, label: "New transaction" }} />
               )
             ) : (
               <>
