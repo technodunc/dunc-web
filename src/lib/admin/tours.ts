@@ -24,7 +24,7 @@ export const TOURS: Tour[] = [
     steps: [
       {
         title: "Welcome to DUNC Admin",
-        body: "Each screen has a short guide like this one. Use Next and Previous to move. Use Skip to close it. The ? button at the top opens the guide again.",
+        body: "Each screen has a short guide like this one. Use Next and Previous to move. Use Skip to close it. The ? button at the bottom right opens the guide again.",
       },
       {
         target: "text:Set up DUNC",

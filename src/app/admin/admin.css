@@ -622,3 +622,35 @@ select.input {
 .empty-steps li[data-done="true"] {
   color: var(--a-fg);
 }
+
+/* The ? button: opens the guide of the screen again. Above the phone bottom bar. */
+.tour-help {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-surface);
+  color: var(--a-muted);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+}
+.tour-help:hover {
+  color: var(--a-fg);
+  border-color: var(--a-muted);
+}
+.tour-help:focus-visible {
+  outline: 2px solid var(--a-accent);
+  outline-offset: 2px;
+}
+@media (min-width: 768px) {
+  .tour-help {
+    right: 1.25rem;
+    bottom: 1.25rem;
+  }
+}

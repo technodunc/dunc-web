@@ -80,14 +80,14 @@ function find(target?: string): HTMLElement | null {
     : el;
 }
 
-/** The ? button: opens the guide of the screen again. */
+/** The ? button at the bottom right: opens the guide of the screen again. */
 export function TourButton({ base }: { base: string }) {
   const tour = tourFor(usePortalPath(base));
   if (!tour) return null;
   return (
     <button
       type="button"
-      className="btn btn-ghost btn-sm px-2!"
+      className="tour-help"
       aria-label="Show the guide for this screen"
       title="Show the guide for this screen"
       onClick={() => {
@@ -95,7 +95,7 @@ export function TourButton({ base }: { base: string }) {
         write(SEEN + tour.key, null);
       }}
     >
-      <CircleHelp size={16} aria-hidden />
+      <CircleHelp size={18} aria-hidden />
     </button>
   );
 }
